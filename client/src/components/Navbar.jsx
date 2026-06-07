@@ -28,14 +28,14 @@ export const Navbar = () => {
             const isActive = location.pathname === item.path;
             return (
               <Link
-                key={item.path}
-                to={item.path}
+                key={item.path} to={item.path}
                 className={`px-4 py-2 rounded-full text-sm font-medium transition-all duration-300 ${isActive
                   ? 'bg-ink text-white shadow-sm'
                   : 'text-ink-light hover:text-ink hover:bg-black/5'
-                  }`}
-              >
+                  }`} >
+
                 {item.name}
+
               </Link>
             );
           })}

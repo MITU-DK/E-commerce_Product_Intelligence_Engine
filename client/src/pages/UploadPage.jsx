@@ -2,7 +2,7 @@ import { useUpload } from '../hooks/useUpload';
 
 // UploadPage is now a pure UI component.
 // It has zero business logic — it just reads state and calls handlers from useUpload().
-export default function UploadPage() {
+export const UploadPage = () => {
   const {
     state,
     handleFileChange,

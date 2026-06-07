@@ -6,10 +6,10 @@ const API_BASE = 'http://localhost:5000/api';
 // useUpload — the single hook that UploadPage.jsx imports.
 // Returns:  state (current snapshot) + action handlers.
 // Pages stay clean — they just call handlers and read state, no business logic inside them.
-export function useUpload() {
+export const useUpload = () => {
   const { state, dispatch } = useContext(UploadContext);
 
-  // --- File selection handlers ---
+  // File selection handlers 
 
   const handleFileChange = (e) => {
     const selectedFile = e.target.files[0];
@@ -32,7 +32,7 @@ export function useUpload() {
     }
   };
 
-  // --- API: Upload catalog to Node.js → Python AI Service ---
+  // API: Upload catalog to Node.js --> Python AI Service 
 
   const handleUpload = async (e) => {
     e.preventDefault();
@@ -77,7 +77,9 @@ export function useUpload() {
       }
 
       const result = await response.json();
+
       dispatch({ type: 'EMBED_SUCCESS', payload: result });
+
     } catch (error) {
       dispatch({ type: 'EMBED_ERROR', payload: error.message || 'Embedding failed. Is the AI service running?' });
     }
