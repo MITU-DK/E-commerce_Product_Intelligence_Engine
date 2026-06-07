@@ -4,3 +4,5 @@ qdrant-client>=1.8.0
 sentence-transformers>=2.5.1
 pandas>=2.2.0
 python-multipart>=0.0.9
+groq>=1.4.0
+python-dotenv>=1.0.1

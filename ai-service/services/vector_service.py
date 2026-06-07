@@ -87,3 +87,31 @@ def process_and_upsert_embeddings():
         "indexed": len(points),
         "collection": COLLECTION_NAME,
     }
+
+
+def search_products(query: str, top_k: int = 5) -> list:
+    """
+    Semantic Search.
+    1. Embed the user's natural language query, using the same model used at index time.
+    2. Run a cosine similarity search in Qdrant.
+    3. Return the top_k results as a list of product Dicts with scores.
+    """
+    # Embed the query into a vector — same model as used during ingestion
+    query_vector = embedding_model.encode(query).tolist()
+
+    # Run the similarity search against the Qdrant collection
+    search_results = qdrant.query_points(
+        collection_name=COLLECTION_NAME,
+        query=query_vector,   # The Qdrant parameter was renamed from 'query_vector' to 'query'
+        limit=top_k,          # how many results to return
+        with_payload=True,    # include the product metadata in results
+    ).points
+
+    # Shape each result into a clean product dict the frontend understands
+    products = []
+    for hit in search_results:
+        product = hit.payload  # the metadata stored at embed time
+        product["score"] = round(hit.score, 4)  # cosine similarity score (0-1), Keep 4 digits after the decimal point
+        products.append(product)
+
+    return products

@@ -1,55 +1,26 @@
-import { useState } from 'react';
+// SearchPage.jsx is now a pure UI component.
+// It has zero business logic — it just reads state and calls handlers from useSearch().
+// All fetch, mapping, error handling, and dispatch logic lives in hooks/useSearch.js.
+
+import { useSearch } from '../hooks/useSearch';
 import { useCompare } from '../hooks/useCompare';
 
+const sampleQueries = [
+  "Lightweight laptops under ₹50,000",
+  "Gaming laptops with 16GB RAM and RTX graphics",
+  "Phones with good cameras below ₹30,000",
+  "Compare Dell Inspiron and HP Pavilion"
+];
+
 export const SearchPage = () => {
-
-  const [query, setQuery] = useState('');
-  const [results, setResults] = useState([]);
-  const { addToCompare, removeFromCompare, isSelected, maxProducts, selectedProducts } = useCompare();
-
-  const sampleQueries = [
-    "Lightweight laptops under ₹50,000",
-    "Gaming laptops with 16GB RAM and RTX graphics",
-    "Phones with good cameras below ₹30,000",
-    "Compare Dell Inspiron and HP Pavilion"
-  ];
-
-  const handleSearch = (e) => {
-    e.preventDefault();
-    if (!query.trim()) return; // if query is empty, return
-
-    // Placeholder for actual query search implementation in later phases
-    setResults([
-      {
-        id: '1',
-        name: 'Dell Inspiron 14',
-        brand: 'Dell',
-        price: 48990,
-        category: 'Laptop',
-        rating: 4.2,
-        specs: { weight: '1.4 kg', battery: '8 hrs', ram: '8GB', storage: '512GB SSD', processor: 'Intel Core i5' },
-        explanation: 'Matches your query because it weighs only 1.4 kg (lightweight) and costs ₹48,990, which is below your ₹50,000 budget.',
-        score: 0.92
-      },
-      {
-        id: '2',
-        name: 'HP Pavilion 15',
-        brand: 'HP',
-        price: 52990,
-        category: 'Laptop',
-        rating: 4.4,
-        specs: { weight: '1.75 kg', battery: '7 hrs', ram: '16GB', storage: '512GB SSD', processor: 'AMD Ryzen 5' },
-        explanation: 'Slightly over budget (₹52,990), but offers double the RAM (16GB) and excellent build quality.',
-        score: 0.85
-      }
-    ]);
-  };
+  const { query, results, isLoading, error, handleSearch, handleQueryChange, setQuery } = useSearch();
+  const { addToCompare, removeFromCompare, isSelected } = useCompare();
 
   return (
     <div className="flex-1 min-h-screen pb-12">
+
       {/* Hero Section */}
       <div className="relative overflow-hidden py-16 sm:py-24">
-        {/* Subtle background decoration */}
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[300px] bg-mint/20 blur-[100px] pointer-events-none rounded-full" />
 
         <div className="max-w-4xl mx-auto px-6 text-center relative z-10">
@@ -62,15 +33,13 @@ export const SearchPage = () => {
 
           <form onSubmit={handleSearch} className="max-w-2xl mx-auto mb-8">
             <div className="relative flex items-center group">
-
               <input
                 type="text"
                 value={query}
-                onChange={(e) => setQuery(e.target.value)}
+                onChange={handleQueryChange}
                 placeholder="What kind of product are you looking for?"
                 className="w-full bg-white border border-black/10 focus:border-mint text-ink rounded-2xl pl-6 pr-32 py-4 text-base md:text-lg focus:outline-none focus:ring-4 focus:ring-mint/20 shadow-sm transition-all duration-300"
               />
-
               <button
                 type="submit"
                 className="absolute right-2 bg-mint hover:bg-mint-hover text-ink font-semibold px-6 py-2.5 rounded-xl shadow-sm transition-all duration-200"
@@ -80,9 +49,8 @@ export const SearchPage = () => {
             </div>
           </form>
 
-          {/* Sample Queries */}
+          {/* Sample Query Pills */}
           <div className="flex flex-wrap gap-3 justify-center max-w-2xl mx-auto">
-
             {sampleQueries.map((q, idx) => (
               <button
                 key={idx}
@@ -100,7 +68,23 @@ export const SearchPage = () => {
       {/* Results Section */}
       <div className="max-w-4xl mx-auto px-6">
 
-        {results.length > 0 ? (
+        {/* Loading State */}
+        {isLoading && (
+          <div className="text-center py-16">
+            <div className="inline-block w-10 h-10 border-4 border-mint border-t-transparent rounded-full animate-spin mb-4" />
+            <p className="text-ink-light font-medium">Searching through your product catalog...</p>
+          </div>
+        )}
+
+        {/* Error State */}
+        {error && !isLoading && (
+          <div className="py-6 px-6 bg-red-50 border border-red-200 rounded-2xl text-red-700 text-sm font-medium">
+            ⚠️ {error}
+          </div>
+        )}
+
+        {/* Results */}
+        {!isLoading && !error && results.length > 0 ? (
           <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
             <h2 className="text-2xl font-serif font-bold text-ink mb-6 flex items-center space-x-3">
               <span>Top AI Recommendations</span>
@@ -183,19 +167,21 @@ export const SearchPage = () => {
                       </div>
                     </div>
                   </div>
-                )
+                );
               })}
             </div>
           </div>
         ) : (
-          <div className="text-center py-16 border border-dashed border-black/10 rounded-3xl bg-white/50 backdrop-blur-sm shadow-sm">
-            <svg className="w-12 h-12 text-ink-light/50 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
-            </svg>
-            <p className="text-ink-light font-medium">Enter a query above to start searching products.</p>
-          </div>
+          !isLoading && !error && (
+            <div className="text-center py-16 border border-dashed border-black/10 rounded-3xl bg-white/50 backdrop-blur-sm shadow-sm">
+              <svg className="w-12 h-12 text-ink-light/50 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+              </svg>
+              <p className="text-ink-light font-medium">Enter a query above to start searching products.</p>
+            </div>
+          )
         )}
       </div>
     </div>
   );
-}
+};

@@ -1,32 +1,47 @@
 [
   {
-    "id": "f1326828-edaf-49f6-97ba-c81b6d75afcb",
-    "name": "ASUS ROG Zephyrus G14",
-    "brand": "ASUS",
-    "category": "Laptop",
-    "price": 145000.0,
-    "description": "Powerful gaming laptop in a compact 14-inch form factor",
-    "rating": 4.7,
+    "id": "f1ad29ef-5b6c-406a-8e1a-6e3d2a020a7a",
+    "name": "Wireless Noise-Canceling Headphones",
+    "brand": "Generic",
+    "category": "Electronics",
+    "price": 149.99,
+    "description": "Over-ear bluetooth headphones with active noise cancellation and 40-hour battery life.",
+    "rating": 4.0,
     "specs": {
-      "battery life": "10 hrs",
-      "weight": "1.60 kg",
-      "ram": "16GB",
-      "storage": "1TB SSD"
+      "id": "PROD-001",
+      "currency": "USD",
+      "availability": "in_stock",
+      "image_url": "https://example.com/images/headphones.jpg"
     }
   },
   {
-    "id": "156b08bf-20b4-4a62-b52f-103da6b2a991",
-    "name": "Samsung Galaxy S24",
-    "brand": "Samsung",
-    "category": "Phone",
-    "price": 79999.0,
-    "description": "Compact flagship phone with Galaxy AI",
-    "rating": 4.6,
+    "id": "5e544a58-bd0f-46fa-9263-bb7eb528191a",
+    "name": "Ergonomic Mesh Office Chair",
+    "brand": "Generic",
+    "category": "Furniture",
+    "price": 219.5,
+    "description": "High-back office chair with adjustable lumbar support and 3D armrests.",
+    "rating": 4.0,
     "specs": {
-      "battery life": "4000 mAh",
-      "weight": "167g",
-      "ram": "8GB",
-      "storage": "256GB"
+      "id": "PROD-002",
+      "currency": "USD",
+      "availability": "in_stock",
+      "image_url": "https://example.com/images/chair.jpg"
+    }
+  },
+  {
+    "id": "b7532b3f-7fa2-432f-be56-26667ddb497b",
+    "name": "Stainless Steel Water Bottle",
+    "brand": "Generic",
+    "category": "Home & Kitchen",
+    "price": 24.95,
+    "description": "Vacuum insulated double-wall water bottle keeps drinks cold for 24 hours.",
+    "rating": 4.0,
+    "specs": {
+      "id": "PROD-003",
+      "currency": "USD",
+      "availability": "out_of_stock",
+      "image_url": "https://example.com/images/bottle.jpg"
     }
   }
 ]
