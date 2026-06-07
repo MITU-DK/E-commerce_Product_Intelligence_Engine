@@ -59,7 +59,7 @@ export const useSearch = () => {
         score: product.score,
       }));
 
-      dispatch({ type: 'SEARCH_SUCCESS', payload: mapped });
+      dispatch({ type: 'SEARCH_SUCCESS', payload: { results: mapped, filters: data.filters } });
     } catch (error) {
       dispatch({ type: 'SEARCH_ERROR', payload: error.message });
     }
@@ -73,6 +73,7 @@ export const useSearch = () => {
   return {
     query: state.query,
     results: state.results,
+    filters: state.filters,
     isLoading: state.isLoading,
     error: state.error,
     handleQueryChange,

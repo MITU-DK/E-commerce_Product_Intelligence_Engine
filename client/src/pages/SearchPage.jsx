@@ -13,7 +13,7 @@ const sampleQueries = [
 ];
 
 export const SearchPage = () => {
-  const { query, results, isLoading, error, handleSearch, handleQueryChange, setQuery } = useSearch();
+  const { query, results, filters, isLoading, error, handleSearch, handleQueryChange, setQuery } = useSearch();
   const { addToCompare, removeFromCompare, isSelected } = useCompare();
 
   return (
@@ -86,12 +86,34 @@ export const SearchPage = () => {
         {/* Results */}
         {!isLoading && !error && results.length > 0 ? (
           <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
-            <h2 className="text-2xl font-serif font-bold text-ink mb-6 flex items-center space-x-3">
+            <h2 className="text-2xl font-serif font-bold text-ink mb-2 flex items-center space-x-3">
               <span>Top AI Recommendations</span>
               <span className="text-xs font-sans bg-mint/30 text-ink border border-mint px-2 py-0.5 rounded-md">
                 {results.length} found
               </span>
             </h2>
+
+            {/* Active AI Filters */}
+            {filters && Object.values(filters).some(v => v !== null) && (
+              <div className="flex flex-wrap items-center gap-2 mb-6">
+                <span className="text-xs font-medium text-ink-light mr-1 flex items-center gap-1">
+                  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"></path></svg>
+                  AI Filters:
+                </span>
+                {Object.entries(filters).map(([k, v]) => {
+                  if (v === null) return null;
+                  let displayKey = k.replace('_', ' ');
+                  let displayValue = v;
+                  if (k.includes('price')) displayValue = `₹${v.toLocaleString('en-IN')}`;
+                  if (k === 'min_rating') displayValue = `${v}+ Stars`;
+                  return (
+                    <span key={k} className="text-xs font-medium bg-mint/10 text-mint-hover border border-mint/20 px-2.5 py-1 rounded-md capitalize">
+                      {displayKey}: {displayValue}
+                    </span>
+                  );
+                })}
+              </div>
+            )}
 
             <div className="grid gap-6">
               {results.map((product) => {

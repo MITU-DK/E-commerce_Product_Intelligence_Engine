@@ -5,6 +5,7 @@
 export const initialSearchState = {
   query: '',                              // the current text in the search input
   results: [],                            // array of matched products from Qdrant
+  filters: null,                          // the structured filters extracted by Groq LLM (Phase 6)
   isLoading: false,                       // true while the API request is in flight
   error: null,                            // error message string, or null if no error
 };
@@ -18,11 +19,11 @@ export const searchReducer = (state, action) => {
 
     case 'SEARCH_START':
       // Clear previous results and errors, show spinner
-      return { ...state, isLoading: true, error: null, results: [] };
+      return { ...state, isLoading: true, error: null, results: [], filters: null };
 
     case 'SEARCH_SUCCESS':
       // Populate results from the API response
-      return { ...state, isLoading: false, results: action.payload };
+      return { ...state, isLoading: false, results: action.payload.results, filters: action.payload.filters };
 
     case 'SEARCH_ERROR':
       // Store the error message so the UI can display it
