@@ -97,3 +97,145 @@ def parse_query_with_llm(query: str) -> dict:
     except Exception as e:
         print(f"[llm_service] ERROR parsing query with LLM: {e}")
         return empty_filters
+
+
+# ─────────────────────────────────────────────────────────
+# Phase 7 - Recommendation Explanation
+# ─────────────────────────────────────────────────────────
+
+EXPLANATION_SYSTEM_PROMPT = """
+You are an AI shopping assistant that explains why each product matches a user's search query.
+
+You will receive:
+1. The user's original search query.
+2. A JSON list of products (each has an "id", "name", "category", "price", "description", "specs").
+
+Your job is to return a JSON object where:
+- Each KEY is the product's "id" string.
+- Each VALUE is a short, friendly, 1-2 sentence explanation of why THAT specific product is a good match for the query.
+  - Be specific: mention specs, or features ,price that directly relate to the query.
+  - Do NOT just restate the description.
+  - Keep it under 30 words.
+
+RULES:
+- Return ONLY the JSON object. No explanation text, no markdown, no code fences.
+- Every product id in the input MUST have a corresponding key in the output.
+
+EXAMPLE:
+User query: "lightweight laptop with good battery"
+Input products: [{"id": "p1", "name": "MacBook Air M2", "price": 99900, "specs": {"battery": "18 hrs", "weight": "1.24 kg"}}]
+Output: {"p1": "Extremely light at 1.24kg with a massive 18-hour battery — perfectly built for portability."}
+""".strip()
+
+
+def generate_bulk_explanations(query: str, products: list) -> dict:
+    """
+    Send the user's query + all matched products to Groq in ONE call.
+    Returns a dict mapping product_id -> ai_explanation string.
+    Falls back to empty strings if the LLM call fails.
+    """
+    # Build the fallback: every product gets an empty explanation
+    fallback = {p.get("product_id", p.get("name", str(i))): "" for i, p in enumerate(products)}
+    # p is the product dictionary, i is its index).
+    if not _client or not products:
+        return fallback
+
+    # Build a minimal product list to send to the LLM (avoid sending huge payloads)
+    product_summaries = []
+    for p in products:
+        product_summaries.append({
+            "id": p.get("product_id", p.get("name")),
+            "name": p.get("name", ""),
+            "category": p.get("category", ""),
+            "price": p.get("price", ""),
+            "description": p.get("description", ""),
+            "specs": p.get("specs", {}),
+        })
+
+    user_message = f'User query: "{query}"\n\nProducts:\n{json.dumps(product_summaries, indent=2)}'
+
+    try:
+        response = _client.chat.completions.create(
+            model=GROQ_MODEL,
+            messages=[
+                {"role": "system", "content": EXPLANATION_SYSTEM_PROMPT},
+                {"role": "user", "content": user_message},
+            ],
+            temperature=0.4,   # Slightly creative, but still grounded
+            max_tokens=800,
+            response_format={"type": "json_object"},
+        )
+
+        raw = response.choices[0].message.content.strip()
+        explanations = json.loads(raw)
+        print(f"[llm_service] Generated {len(explanations)} explanations.")
+        return {**fallback, **explanations}  # Merge: fallback ensures all ids are present
+
+    except Exception as e:
+        print(f"[llm_service] ERROR generating explanations: {e}")
+        return fallback
+
+
+# ─────────────────────────────────────────────────────────
+# Phase 9 - AI Comparison Summary
+# ─────────────────────────────────────────────────────────
+
+COMPARISON_SYSTEM_PROMPT = """
+You are an expert AI shopping assistant helping a user decide between products.
+
+You will receive a list of products (with name, price, specs, rating).
+Generate a concise comparison summary with:
+1. "best_value": The product name that offers the best value for money.
+2. "best_performance": The product name that offers the best performance/specs.
+3. "verdict": A 2-3 sentence overall recommendation. Mention product names, key trade-offs, and who each product is best suited for.
+
+Return ONLY a JSON object with exactly these keys: "best_value", "best_performance", "verdict".
+No markdown, no code fences, just raw JSON.
+""".strip()
+
+
+def generate_comparison_summary(products: list) -> dict:
+    """
+    Phase 9: Given a list of 2-3 products, ask the LLM to generate
+    a structured comparison verdict (best value, best performance, overall verdict).
+    """
+    fallback = {
+        "best_value": "",
+        "best_performance": "",
+        "verdict": "Unable to generate AI comparison at this time.",
+    }
+
+    if not _client or not products or len(products) < 2:
+        return fallback
+
+    product_summaries = []
+    for p in products:
+        product_summaries.append({
+            "name": p.get("name", ""),
+            "price": p.get("price", ""),
+            "rating": p.get("rating", ""),
+            "specs": p.get("specs", {}),
+            "description": p.get("description", ""),
+        })
+
+    user_message = f"Compare these products:\n{json.dumps(product_summaries, indent=2)}"
+
+    try:
+        response = _client.chat.completions.create(
+            model=GROQ_MODEL,
+            messages=[
+                {"role": "system", "content": COMPARISON_SYSTEM_PROMPT},
+                {"role": "user", "content": user_message},
+            ],
+            temperature=0.3,
+            max_tokens=400,
+            response_format={"type": "json_object"},
+        )
+        raw = response.choices[0].message.content.strip()
+        result = json.loads(raw)
+        print(f"[llm_service] Generated comparison summary.")
+        return {**fallback, **result}
+
+    except Exception as e:
+        print(f"[llm_service] ERROR generating comparison summary: {e}")
+        return fallback

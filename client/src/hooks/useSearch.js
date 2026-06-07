@@ -55,7 +55,7 @@ export const useSearch = () => {
         category: product.category,
         rating: product.rating,
         specs: product.specs || {},
-        explanation: product.description || '', // Phase 5 will replace this with AI-generated explanation
+        explanation: product.ai_explanation || product.description || '', // Phase 7: real AI explanation
         score: product.score,
       }));
 

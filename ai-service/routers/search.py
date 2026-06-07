@@ -1,7 +1,7 @@
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 from services.vector_service import search_products   #defined in vector_service.py
-from services.llm_service import parse_query_with_llm
+from services.llm_service import parse_query_with_llm, generate_bulk_explanations
 
 router = APIRouter()
 
@@ -28,7 +28,13 @@ def search(request: SearchRequest):
         # Step 2: Hybrid search in Qdrant
         results = search_products(query=request.query, filters=filters, top_k=request.top_k)
 
-        # Step 3: Return results and filters
+        # Step 3 (Phase 7): Generate AI explanations for all results in one LLM call
+        explanations = generate_bulk_explanations(query=request.query, products=results)
+        for product in results:
+            pid = product.get("product_id", product.get("name", ""))
+            product["ai_explanation"] = explanations.get(pid, "")
+
+        # Step 4: Return results, filters, and explanations
         return {
             "query": request.query,
             "filters": filters,
