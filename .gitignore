@@ -1,0 +1,26 @@
+# Dependency directories
+node_modules/
+**/node_modules/
+.venv/
+**/venv/
+**/__pycache__/
+*.pyc
+
+# Local environment and data
+.env
+.env.local
+**/qdrant_data/
+qdrant_data/
+
+# Build outputs
+dist/
+dist-ssr/
+build/
+out/
+
+# Logs and system files
+*.log
+logs/
+.DS_Store
+.vscode/
+.idea/

@@ -1,0 +1,32 @@
+[
+  {
+    "id": "f1326828-edaf-49f6-97ba-c81b6d75afcb",
+    "name": "ASUS ROG Zephyrus G14",
+    "brand": "ASUS",
+    "category": "Laptop",
+    "price": 145000.0,
+    "description": "Powerful gaming laptop in a compact 14-inch form factor",
+    "rating": 4.7,
+    "specs": {
+      "battery life": "10 hrs",
+      "weight": "1.60 kg",
+      "ram": "16GB",
+      "storage": "1TB SSD"
+    }
+  },
+  {
+    "id": "156b08bf-20b4-4a62-b52f-103da6b2a991",
+    "name": "Samsung Galaxy S24",
+    "brand": "Samsung",
+    "category": "Phone",
+    "price": 79999.0,
+    "description": "Compact flagship phone with Galaxy AI",
+    "rating": 4.6,
+    "specs": {
+      "battery life": "4000 mAh",
+      "weight": "167g",
+      "ram": "8GB",
+      "storage": "256GB"
+    }
+  }
+]
