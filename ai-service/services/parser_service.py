@@ -101,6 +101,9 @@ def parse_and_save_catalog(filename: str, file_contents: bytes) -> dict:
             if col in expected_details + expected_specs + ["specs"]:
                 continue
             value = row[col]
+            if col == "reviews" and isinstance(value, list):
+                product["specs"][col] = [v for v in value if isinstance(v, str)]
+                continue
             if pd.api.types.is_scalar(value) and pd.notna(value) and str(value).strip():
                 if col in ("id", "sku", "product_id"):
                     product[col] = str(value).strip()

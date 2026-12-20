@@ -75,7 +75,7 @@ def normalize(row):
 def document(p):
     fields = [p["name"], p.get("brand"), p.get("category"), p.get("description")]
     for k, v in sorted(p["specs"].items()):
-        if k.casefold() not in {"id", "timestamp", "product_id", "sku"} and not re.search(r"https?://|www\.", str(v)):
+        if k.casefold() not in {"id", "timestamp", "product_id", "sku", "reviews", "seller"} and not re.search(r"https?://|www\.", str(v)):
             fields.append(f"{k} {v}")
     return " ".join(str(x) for x in fields if x)
 

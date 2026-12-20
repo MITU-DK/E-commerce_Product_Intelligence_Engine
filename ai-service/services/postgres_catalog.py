@@ -108,9 +108,22 @@ class Catalog:
             db.execute("""UPDATE catalog_jobs SET state='superseded'
                           WHERE namespace=%s AND state='pending' AND revision<>%s""",
                        (self.namespace, revision))
-            db.execute("""INSERT INTO catalog_jobs(namespace, revision, state) VALUES (%s,%s,'pending')
-                          ON CONFLICT (namespace) WHERE state='pending' DO UPDATE SET available_at=now()""",
-                       (self.namespace, revision))
+            return db.execute("""INSERT INTO catalog_jobs(namespace, revision, state) VALUES (%s,%s,'pending')
+                          ON CONFLICT (namespace) WHERE state='pending' DO UPDATE SET available_at=now() RETURNING id""",
+                       (self.namespace, revision)).fetchone()[0]
+
+    def submit(self, revision, rollback=False):
+        with self.publisher() as db:
+            return self.enqueue(db, revision, rollback)
+
+    def jobs(self, job_id=None):
+        with self.connect() as db:
+            db.row_factory = psycopg.rows.dict_row
+            return db.execute("""SELECT j.id,j.revision,j.state,j.attempts,j.created_at,j.completed_at,
+                                   j.error_type,j.report,h.active=j.revision AS active
+                                   FROM catalog_jobs j JOIN catalog_heads h USING(namespace)
+                                   WHERE j.namespace=%s AND (%s::bigint IS NULL OR j.id=%s)
+                                   ORDER BY j.id DESC LIMIT 20""", (self.namespace, job_id, job_id)).fetchall()
 
     def process(self, publish, revision=None, *, retry=False, rollback=False):
         with self.publisher() as db:
@@ -128,8 +141,8 @@ class Catalog:
                 with db.transaction():
                     db.execute("""UPDATE catalog_heads SET active=%s, collection=%s WHERE namespace=%s""",
                                (revision, report["collection"], self.namespace))
-                    db.execute("""UPDATE catalog_jobs SET state='done', completed_at=now(), error_type=NULL
-                                  WHERE id=%s""", (job_id,))
+                    db.execute("""UPDATE catalog_jobs SET state='done', completed_at=now(), error_type=NULL, report=%s
+                                  WHERE id=%s""", (Jsonb(report),job_id))
                 return dict(report, revision=revision, job_id=job_id)
             except Exception as exc:
                 db.execute("""UPDATE catalog_jobs SET state=%s, error_type=%s,

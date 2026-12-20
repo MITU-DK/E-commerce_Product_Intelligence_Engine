@@ -25,3 +25,28 @@ def embed_catalog(request: IndexRequest | None = None):
     except Exception as exc:
         logging.exception("Catalog indexing failed")
         raise HTTPException(503, "Indexing failed. Check the model and vector database.") from exc
+
+
+class Publication(IndexRequest):
+    rollback: bool = False
+
+
+def queue():
+    from services.catalog_store import postgres_catalog
+    store = postgres_catalog()
+    if not store:
+        raise HTTPException(503, "Publication jobs require PostgreSQL.")
+    return store
+
+
+@router.post("/jobs", status_code=202)
+def submit(request: Publication):
+    try:
+        return {"id": queue().submit(request.revision, request.rollback)}
+    except CatalogConflict as exc:
+        raise HTTPException(409, str(exc)) from exc
+
+
+@router.get("/jobs")
+def jobs(job_id: int | None = None):
+    return {"jobs": queue().jobs(job_id)}

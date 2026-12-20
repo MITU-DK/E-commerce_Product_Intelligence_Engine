@@ -1,20 +1,34 @@
 import { NavLink } from 'react-router-dom';
-import { ChartNoAxesColumn, Columns2, Layers3, ScanSearch, Search, Upload } from 'lucide-react';
+import { Heart, ChartNoAxesColumn, Columns2, Layers3, ScanSearch, Search, Upload } from 'lucide-react';
 import { useCompare } from '../hooks/useCompare';
 
-const links = [['Search', '/', Search], ['Compare', '/compare', Columns2],
-  ['Upload', '/upload', Upload], ['Analytics', '/analytics', ChartNoAxesColumn], ['Debugger', '/debug', ScanSearch]];
+const links = [
+  ['Search', '/', Search],
+  ['Compare', '/compare', Columns2],
+  ['Saved', '/saved', Heart],
+  ['Upload', '/upload', Upload],
+  ['Analytics', '/analytics', ChartNoAxesColumn],
+  ['Debugger', '/debug', ScanSearch],
+];
 
 export function Navbar() {
   const { selectedProducts } = useCompare();
-  return <nav aria-label="Main" className="side">
-    <div className="brand"><Layers3 size={29} strokeWidth={2.4} aria-hidden />Facet</div>
-    {links.map(([label, path, Icon], i) => <div key={path}>
-      {(i===0 || i===2) && <p>{i ? 'Workspace' : 'Catalog'}</p>}
-      <NavLink to={path} end>
-        <Icon aria-hidden size={18}/>{label}
-        {i===1 && selectedProducts.length>0 && <b>{selectedProducts.length}</b>}
-      </NavLink>
-    </div>)}
-  </nav>;
+  return (
+    <nav aria-label="Main" className="side">
+      <div className="brand">
+        <Layers3 size={29} strokeWidth={2.4} aria-hidden />
+        Facet
+      </div>
+      {links.map(([label, path, Icon], i) => (
+        <div key={path}>
+          {(i === 0 || i === 3) && <p>{i ? 'Workspace' : 'Catalog'}</p>}
+          <NavLink to={path} end>
+            <Icon aria-hidden size={18} />
+            {label}
+            {i === 1 && selectedProducts.length > 0 && <b>{selectedProducts.length}</b>}
+          </NavLink>
+        </div>
+      ))}
+    </nav>
+  );
 }

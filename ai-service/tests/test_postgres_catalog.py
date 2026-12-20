@@ -130,3 +130,15 @@ def test_repeated_failures_and_manual_recovery(store):
     assert store.process(fail, retry=True) is None
     store.process(lambda _: {"collection": "restored"}, revision)
     assert store.status()["active"] == revision
+
+
+def test_queued_publications_are_idempotent_and_versioned(store):
+    first=store.stage([dict(id='a',name='A',price=1)])
+    job=store.submit(first)
+    assert store.submit(first)==job and store.jobs(job)[0]['state']=='pending'
+    second=store.stage([dict(id='a',name='A',price=2)])
+    next_id=store.submit(second)
+    assert store.jobs(job)[0]['state']=='superseded'
+    store.process(lambda rows:dict(collection='updated',indexed=len(rows)),retry=True)
+    done=store.jobs(next_id)[0]
+    assert done['state']=='done' and done['active'] and done['report']['indexed']==1

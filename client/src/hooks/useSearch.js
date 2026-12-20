@@ -20,22 +20,40 @@ export const useSearch = () => {
     dispatch({ type: 'SET_QUERY', payload: value });
   };
 
-  const handleSearch = async (e) => {
+  const handleSearch = (e) => {
     e.preventDefault();
-    if (state.isLoading || !state.query.trim()) return;
+    run(state.query);
+  };
+
+  const run = async (query, selection = {}, history = [], photo = null) => {
+    if (state.isLoading || !query.trim()) return;
+    setQuery(query);
 
     const requestId = Symbol();
     dispatch({ type: 'SEARCH_START', requestId });
     try {
-      const data = await request('search', { json: { query: state.query, top_k: 5 } });
+      const data = photo
+        ? {
+            ...photo,
+            query,
+            ranking: 'visual',
+            eligible: photo.results.length,
+            filters: { category: query },
+            elapsed: photo.elapsed,
+          }
+        : await request('search', { json: { query, selection, top_k: 12 } });
       // A different tab may have published a new catalog between queries.
-      if (compare.state.selectedProducts.some(product => product.version !== data.version)) {
+      if (compare.state.selectedProducts.some((product) => product.version !== data.version)) {
         compare.dispatch({ type: 'CLEAR_COMPARE' });
       }
       const mapped = data.results.map((product) => ({
         id: product.product_id,
-        hints: Object.fromEntries(Object.entries(data.filters).filter(([field]) =>
-          ['brand', 'category', 'battery', 'weight'].includes(field))),
+        impression: data.impression,
+        hints: Object.fromEntries(
+          Object.entries(data.filters).filter(([field]) =>
+            ['brand', 'category', 'battery', 'weight'].includes(field),
+          ),
+        ),
         name: product.name,
         description: product.description,
         version: data.version,
@@ -51,7 +69,26 @@ export const useSearch = () => {
         generated: Boolean(product.ai_explanation),
       }));
 
-      dispatch({ type: 'SEARCH_SUCCESS', requestId, payload: { results: mapped, filters: data.filters, summary: { query: data.query, corrections: data.corrections, preferences: data.preferences, ranking: data.ranking, reason: data.ranking_reason, elapsed: data.elapsed_ms } } });
+      dispatch({
+        type: 'SEARCH_SUCCESS',
+        requestId,
+        payload: {
+          results: mapped,
+          filters: data.filters,
+          summary: {
+            selection,
+            history,
+            facets: data.facets,
+            eligible: data.eligible,
+            query: data.query,
+            corrections: data.corrections,
+            preferences: data.preferences,
+            ranking: data.ranking,
+            reason: data.ranking_reason,
+            elapsed: data.elapsed_ms,
+          },
+        },
+      });
     } catch (error) {
       dispatch({ type: 'SEARCH_ERROR', requestId, payload: error.message });
     }
@@ -70,6 +107,7 @@ export const useSearch = () => {
     error: state.error,
     handleQueryChange,
     setQuery,
+    run,
     handleSearch,
     clearSearch,
   };

@@ -6,6 +6,7 @@ x-service: &service
     QDRANT_HOST: vectors
     SEARCH_REDIS_URL: redis://cache:6379
     SEARCH_RERANK: "${SEARCH_RERANK:-auto}"
+    RANK_MODEL: "${RANK_MODEL:-}"
     GROQ_API_KEY: "${GROQ_API_KEY:-}"
 services:
   db:
@@ -42,6 +43,7 @@ services:
       interval: 5s
       retries: 36
   worker:
+    restart: on-failure
     <<: *service
     pull_policy: never
     command: ["python", "catalog_admin.py", "worker"]
@@ -51,6 +53,9 @@ services:
     build: ./server
     environment:
       AI_SERVICE_URL: http://ai:8000
+      ACCOUNTS_URL: postgresql://catalog:local-demo@db:5432/catalog
+      SEARCH_EXPERIMENT: "${SEARCH_EXPERIMENT:-false}"
+      COOKIE_SECURE: "${COOKIE_SECURE:-false}"
     depends_on:
       ai: {condition: service_healthy}
     healthcheck:

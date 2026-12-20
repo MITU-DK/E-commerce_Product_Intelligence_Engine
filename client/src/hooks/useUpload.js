@@ -35,7 +35,22 @@ export function useUpload() {
     if (!state.revision || busy) return;
     dispatch({ type: 'EMBED_START' });
     try {
-      const payload = await request('embed-catalog', { json: { revision: state.revision } });
+      const { id } = await request('jobs', { json: { revision: state.revision } });
+      const end = Date.now() + 900000;
+      let payload;
+      while (Date.now() < end) {
+        await new Promise((resolve) => setTimeout(resolve, 2000));
+        const {
+          jobs: [job],
+        } = await request('jobs?job_id=' + id);
+        if (!job || job.state === 'superseded') throw new Error('A newer upload replaced this job.');
+        if (job.state === 'failed') throw new Error('Indexing failed after retries. Check job history.');
+        if (job.state === 'done') {
+          payload = job.report;
+          break;
+        }
+      }
+      if (!payload) throw new Error('Job still pending. Check publication history for progress.');
       dispatch({ type: 'EMBED_SUCCESS', payload });
       if (payload.mode !== 'unchanged') {
         search.dispatch({ type: 'CLEAR_RESULTS' });
@@ -47,12 +62,17 @@ export function useUpload() {
   }
 
   return {
-    state, busy, handleUpload, handleEmbed,
+    state,
+    busy,
+    handleUpload,
+    handleEmbed,
     handleFileChange(event) {
       select(event.target.files[0]);
       event.target.value = '';
     },
-    handleDragOver(event) { event.preventDefault(); },
+    handleDragOver(event) {
+      event.preventDefault();
+    },
     handleDrop(event) {
       event.preventDefault();
       select(event.dataTransfer.files[0]);

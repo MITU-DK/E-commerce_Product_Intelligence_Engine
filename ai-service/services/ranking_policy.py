@@ -4,6 +4,7 @@ import re
 from time import perf_counter
 
 from services.ranking import words
+from services import learned
 
 
 class RankingPolicy:
@@ -17,6 +18,15 @@ class RankingPolicy:
         self.degraded = False
 
     def apply(self, query, order, scores, index, top_k):
+        if self.mode == 'learned' and order:
+            try:
+                result = learned.rank(query, order, index.products)
+                self.method, self.reason = 'learned', 'lambdamart'
+                return result
+            except Exception:
+                self.degraded = True
+                self.reason = 'rank_model_unavailable'
+                return order, scores
         ranked, values = self.rank(query, order, scores, index, top_k)
         if self.mode == "auto" and self.reason != "exact_title" and len(ranked) > 1:
             # Keep candidates matching explicit model terms ahead of weaker title matches.

@@ -9,6 +9,7 @@ from qdrant_client import QdrantClient, models as m
 
 import config
 from services.entities import Entities
+from services.discovery import Suggestions
 from services.catalog_store import catalog_writer, load_catalog, postgres_catalog
 from services.query_plan import interpret
 from services.ranking import BM25, digest, document, fuse, first_failure, normalize
@@ -195,6 +196,7 @@ class Snapshot:
         self.docs = {pid: document(row) for pid, row in self.products.items()}
         self.lexical = BM25(self.docs)
         self.entities = Entities(self.products)
+        self.suggestions = Suggestions(self.products)
 
     def neighbors(self, vector, eligible, limit):
         candidates = []

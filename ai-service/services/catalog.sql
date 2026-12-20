@@ -34,3 +34,4 @@ CREATE UNIQUE INDEX IF NOT EXISTS one_pending_job ON catalog_jobs(namespace) WHE
 ALTER TABLE catalog_versions ADD COLUMN IF NOT EXISTS parent_revision text REFERENCES catalog_versions;
 ALTER TABLE catalog_versions ADD COLUMN IF NOT EXISTS members text[];
 ALTER TABLE catalog_versions ADD COLUMN IF NOT EXISTS depth smallint NOT NULL DEFAULT 0;
+ALTER TABLE catalog_jobs ADD COLUMN IF NOT EXISTS report jsonb;

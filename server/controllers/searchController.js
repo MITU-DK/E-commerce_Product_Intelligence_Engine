@@ -1,3 +1,4 @@
+import { exposure } from '../accounts.js';
 import { forward } from '../aiClient.js';
 
 function queryHandler(path) {
@@ -8,7 +9,15 @@ function queryHandler(path) {
     }
     const json = { query: query.trim() };
     if (path !== 'query/parse') json.top_k = top_k ?? 5;
-    if (path === 'search/debug') json.rerank = rerank;
+    if (path === 'search') json.selection = req.body.selection;
+    if (path === 'search/debug') {
+      json.rerank = rerank;
+      json.lambdamart = req.body.lambdamart;
+    }
+    if (path === 'search' && req.user && process.env.SEARCH_EXPERIMENT === 'true') {
+      json.variant = req.user.bucket;
+      return forward(res, path, { json, map: (data) => exposure(req.user, data) });
+    }
     return forward(res, path, { json });
   };
 }

@@ -1,6 +1,8 @@
+import { Account } from './context/Account';
+import { Saved } from './pages/Saved';
 import { useEffect, useRef } from 'react';
-import { DebuggerPage } from "./pages/DebuggerPage";
-import { AnalyticsPage } from "./pages/AnalyticsPage";
+import { DebuggerPage } from './pages/DebuggerPage';
+import { AnalyticsPage } from './pages/AnalyticsPage';
 import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
 import { Navbar } from './components/Navbar';
 import { SearchPage } from './pages/SearchPage';
@@ -29,32 +31,35 @@ function NavigationFocus() {
 
 function App() {
   return (
-    <UploadProvider>
-      <CompareProvider>
-        <SearchProvider>
-          <Router>
-            <div className="frame">
-              <a className="skipNav" href="#content">Skip to content</a>
-              <NavigationFocus />
-              <Navbar />
-              <main id="content" tabIndex={-1} className="page">
-                <Routes>
-                  <Route path="/" element={<SearchPage />} />
-                  <Route path="/compare" element={<ComparePage />} />
-                  <Route path="/upload" element={<UploadPage />} />
-                  <Route path="/analytics" element={<AnalyticsPage />} />
-                  <Route path="/debug" element={<DebuggerPage />} />
-                </Routes>
-              </main>
-              <CompareFloatingButton />
-            </div>
-          </Router>
-        </SearchProvider>
-      </CompareProvider>
-    </UploadProvider>
+    <Account>
+      <UploadProvider>
+        <CompareProvider>
+          <SearchProvider>
+            <Router>
+              <div className="frame">
+                <a className="skipNav" href="#content">
+                  Skip to content
+                </a>
+                <NavigationFocus />
+                <Navbar />
+                <main id="content" tabIndex={-1} className="page">
+                  <Routes>
+                    <Route path="/saved" element={<Saved />} />
+                    <Route path="/" element={<SearchPage />} />
+                    <Route path="/compare" element={<ComparePage />} />
+                    <Route path="/upload" element={<UploadPage />} />
+                    <Route path="/analytics" element={<AnalyticsPage />} />
+                    <Route path="/debug" element={<DebuggerPage />} />
+                  </Routes>
+                </main>
+                <CompareFloatingButton />
+              </div>
+            </Router>
+          </SearchProvider>
+        </CompareProvider>
+      </UploadProvider>
+    </Account>
   );
 }
 
 export default App;
-
-

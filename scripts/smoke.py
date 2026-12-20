@@ -1,4 +1,5 @@
 """Check the running Compose demo without publishing or changing catalog data."""
+
 import json
 import sys
 from urllib.request import Request, urlopen
@@ -8,7 +9,7 @@ base = (sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8080").rstrip("/
 
 def api(path, body=None):
     data = None if body is None else json.dumps(body).encode()
-    request = Request(base + "/api/" + path, data, {"Content-Type": "application/json"})
+    request = Request(base + "/api/" + path, data, {"Content-Type": "application/json", "X-Facet": "1"})
     with urlopen(request, timeout=90) as response:
         return json.load(response)
 
@@ -17,6 +18,11 @@ def main():
     catalog = api("catalog/overview")
     assert catalog["demo"] and catalog["count"] == 18, "Run against a fresh Facet demo"
     assert len(api("catalog/overview?offset=12")["preview"]) == 6
+    assert api("suggest?q=lap")["items"][0].lower().startswith("lap")
+    assert api("search", {"query": "५०००० से कम लैपटॉप", "selection": {"ram": "16GB"}})["eligible"] == 3
+    assert (
+        api("search", {"query": "laptop 50 hazar se kam", "selection": {"brand": "HP"}})["eligible"] == 1
+    )
     query = {"query": "Laptops under ₹50,000"}
     matches = api("search", query)
     rows = matches["results"]
@@ -25,8 +31,12 @@ def main():
     assert api("search", query)["cache_hit"]
     trace = api("search/debug", dict(query, rerank=True))
     assert trace["eligible"] == 4 and len(trace["ranks"]["reranked"]) == 4
+    learned = api("search/debug", dict(query, lambdamart=True))
+    assert learned["lambdamart"] and len(learned["ranks"]["reranked"]) == 4
     assert api("compare", {"products": rows[:2]})["summary"]["verdict"]
-    related = api("recommendations", dict(query, product_id=rows[0]["product_id"], version=matches["version"]))
+    related = api(
+        "recommendations", dict(query, product_id=rows[0]["product_id"], version=matches["version"])
+    )
     assert related["results"]
     api("search/stats")
     with urlopen(base + "/debug", timeout=10) as page:
