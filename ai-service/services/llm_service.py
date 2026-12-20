@@ -7,7 +7,7 @@ from config import GROQ_API_KEY, GROQ_MODEL
 # for hybrid search (semantic + metadata filtering).
 
 # Initialize Groq client once as a singleton
-_client = Groq(api_key=GROQ_API_KEY) if GROQ_API_KEY else None
+_client = Groq(api_key=GROQ_API_KEY, timeout=20, max_retries=0) if GROQ_API_KEY else None
 
 # This is the prompt that instructs the LLM on what to do.
 # It is a "few-shot" prompt: we show it example inputs/outputs so it understands the task.
@@ -61,7 +61,7 @@ def parse_query_with_llm(query: str) -> dict:
     """
     Send the user's raw query to the Groq LLM and get back a structured
     filter dict. If the API key is missing or the call fails, returns an
-    empty filter dict so the pipeline degrades gracefully to pure semantic search.
+    empty filter dict so local rules and hybrid retrieval can still run.
     """
     empty_filters = {
         "category": None, "brand": None,
@@ -73,7 +73,6 @@ def parse_query_with_llm(query: str) -> dict:
 
     if not _client:
         # No API key set — return empty filters (pure semantic search fallback)
-        print("[llm_service] WARNING: No GROQ_API_KEY found. Skipping query parsing.")
         return empty_filters
 
     try:
@@ -95,7 +94,7 @@ def parse_query_with_llm(query: str) -> dict:
         return {**empty_filters, **parsed}
 
     except Exception as e:
-        print(f"[llm_service] ERROR parsing query with LLM: {e}")
+        print(f"[llm_service] ERROR parsing query with LLM: {type(e).__name__}")
         return empty_filters
 
 
@@ -104,27 +103,25 @@ def parse_query_with_llm(query: str) -> dict:
 # ─────────────────────────────────────────────────────────
 
 EXPLANATION_SYSTEM_PROMPT = """
-You are an AI shopping assistant that explains why each product matches a user's search query.
+You are an expert e-commerce shopping assistant that helps users understand why recommended products fit their needs.
+Your task is to write a helpful, personalized 1-2 sentence explanation explaining the logic behind recommending a product based on the user's query and product specifications.
 
-You will receive:
-1. The user's original search query.
-2. A JSON list of products (each has an "id", "name", "category", "price", "description", "specs").
-
-Your job is to return a JSON object where:
-- Each KEY is the product's "id" string.
-- Each VALUE is a short, friendly, 1-2 sentence explanation of why THAT specific product is a good match for the query.
-  - Be specific: mention specs, or features ,price that directly relate to the query.
-  - Do NOT just restate the description.
-  - Keep it under 30 words.
-
-RULES:
-- Return ONLY the JSON object. No explanation text, no markdown, no code fences.
-- Every product id in the input MUST have a corresponding key in the output.
+CRITICAL RULES:
+- Explain the BENEFIT and RELEVANCE of the product to the user's query. (e.g. explain how the specs meet their goals, such as multitasking, gaming, or saving money under budget).
+- NEVER just copy-paste or list specs as a summary (e.g., do not write "HP laptop with 8GB RAM, 512GB SSD at ₹49,850"). Instead, weave them into a meaningful, natural sentence.
+- NEVER repeat the query back to the user or write tautologies (e.g., "HP i5 laptop under 60000 is this").
+- Highlight key tradeoffs or compromises honestly if the product is an alternative (e.g., if it has an i3 processor instead of i5, explain how it is a budget-friendly compromise).
+- Keep explanations engaging, natural, and under 100 words.
+- Return ONLY a valid JSON object mapping each product's "id" to its explanation string. No markdown, no code fences, no extra text.
 
 EXAMPLE:
 User query: "lightweight laptop with good battery"
 Input products: [{"id": "p1", "name": "MacBook Air M2", "price": 99900, "specs": {"battery": "18 hrs", "weight": "1.24 kg"}}]
-Output: {"p1": "Extremely light at 1.24kg with a massive 18-hour battery — perfectly built for portability."}
+Output: {"p1": "At just 1.24kg, this MacBook Air is incredibly portable, and its 18-hour battery ensures you can work all day on the go without needing a charger."}
+
+User query: "hp i5 laptop under 60000"
+Input products: [{"id": "p2", "name": "HP 15s Intel i5", "price": 49850, "specs": {"ram": "8GB", "storage": "512GB"}}]
+Output: {"p2": "This model packs a capable i5 processor for smooth multitasking while keeping you well under budget with a savings of over ₹10,000."}
 """.strip()
 
 
@@ -172,7 +169,7 @@ def generate_bulk_explanations(query: str, products: list) -> dict:
         return {**fallback, **explanations}  # Merge: fallback ensures all ids are present
 
     except Exception as e:
-        print(f"[llm_service] ERROR generating explanations: {e}")
+        print(f"[llm_service] ERROR generating explanations: {type(e).__name__}")
         return fallback
 
 
@@ -199,13 +196,14 @@ def generate_comparison_summary(products: list) -> dict:
     Phase 9: Given a list of 2-3 products, ask the LLM to generate
     a structured comparison verdict (best value, best performance, overall verdict).
     """
-    fallback = {
-        "best_value": "",
-        "best_performance": "",
-        "verdict": "Unable to generate AI comparison at this time.",
-    }
-
-    if not _client or not products or len(products) < 2:
+    prices = [p["price"] for p in products]
+    lowest = min(prices)
+    names = [p["name"] for p in products if p["price"] == lowest]
+    verdict = (f"All selected products cost ₹{lowest:,.2f}." if lowest == max(prices)
+               else f"Lowest price · {', '.join(names)} at ₹{lowest:,.2f}. "
+                    f"The price difference from the most expensive option is ₹{max(prices)-lowest:,.2f}.")
+    fallback = {"source": "catalog", "best_value": "", "best_performance": "", "verdict": verdict}
+    if not _client:
         return fallback
 
     product_summaries = []
@@ -233,9 +231,13 @@ def generate_comparison_summary(products: list) -> dict:
         )
         raw = response.choices[0].message.content.strip()
         result = json.loads(raw)
-        print(f"[llm_service] Generated comparison summary.")
-        return {**fallback, **result}
+        names = {p["name"] for p in products}
+        if not isinstance(result, dict) or not isinstance(result.get("verdict"), str) or not result["verdict"].strip():
+            return fallback
+        return {"source": "groq", "verdict": result["verdict"],
+                **{key: result[key] if result.get(key) in names else ""
+                   for key in ("best_value", "best_performance")}}
 
     except Exception as e:
-        print(f"[llm_service] ERROR generating comparison summary: {e}")
+        print(f"[llm_service] ERROR generating comparison summary: {type(e).__name__}")
         return fallback

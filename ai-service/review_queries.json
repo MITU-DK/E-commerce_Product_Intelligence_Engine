@@ -1,0 +1,22 @@
+{
+  "exact": [
+    "Lenovo Yoga", "HP Pavilion laptop", "Samsung Galaxy phone", "Apple iPhone",
+    "Dell Inspiron", "Lenovo Chromebook"
+  ],
+  "budget": [
+    "laptop between 35k and 55k", "phone under 15000", "earbuds below 2000",
+    "laptop up to ₹65,000", "phone 10–25k", "headphones under ₹3,000"
+  ],
+  "attributes": [
+    "laptop at least 16gb ram", "laptop with 512gb ssd", "phone with 128gb storage",
+    "phone with 8gb ram", "laptop with 4+ stars", "headphones rated 4 stars"
+  ],
+  "intent": [
+    "quiet headphones for commuting", "school laptop for online classes", "phone for travel photos",
+    "laptop for video editing", "earbuds for running", "phone for long battery life"
+  ],
+  "mixed": [
+    "laptop except HP under 70000", "lenvo laptpo with 8 gb ram", "phone excluding Samsung under 30k",
+    "laptop preferably Dell, under 60k", "HP or Lenovo laptop under 80k", "headphons for meetings"
+  ]
+}

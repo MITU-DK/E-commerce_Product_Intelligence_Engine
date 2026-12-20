@@ -1,40 +1,23 @@
-from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
-from typing import List
+from fastapi import APIRouter
+from pydantic import BaseModel, Field
+
 from services.llm_service import generate_comparison_summary
 
 router = APIRouter()
 
 
 class ProductInput(BaseModel):
-    name: str
-    price: float
-    rating: float = 4.0
+    name: str = Field(min_length=1)
+    price: float = Field(ge=0, allow_inf_nan=False)
+    rating: float | None = Field(None, ge=0, le=5)
     description: str = ""
-    specs: dict = {}
+    specs: dict = Field(default_factory=dict)
 
 
 class CompareRequest(BaseModel):
-    products: List[ProductInput]
+    products: list[ProductInput] = Field(min_length=2, max_length=3)
 
 
 @router.post("/compare")
 def compare_products(request: CompareRequest):
-    """
-    Phase 9 - AI Product Comparison.
-    Accepts a list of 2-3 products from the frontend compare tray,
-    sends them to the Groq LLM, and returns a structured AI verdict.
-    """
-    if len(request.products) < 2:
-        raise HTTPException(status_code=400, detail="Please provide at least 2 products to compare.")
-
-    if len(request.products) > 3:
-        raise HTTPException(status_code=400, detail="You can compare at most 3 products at a time.")
-
-    try:
-        # Convert Pydantic models to plain dicts for the LLM service
-        products_as_dicts = [p.model_dump() for p in request.products]
-        summary = generate_comparison_summary(products_as_dicts)
-        return {"summary": summary}
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    return {"summary": generate_comparison_summary([p.model_dump() for p in request.products])}

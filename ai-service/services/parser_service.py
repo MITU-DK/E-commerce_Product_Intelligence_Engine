@@ -1,20 +1,27 @@
-import pandas as pd
 import json
-import os
 import io
-import uuid
-from config import DATASET_DIR, CATALOG_PATH
+import math
+import re
 
-#Pandas CSV/JSON data ingestion
-# It reads either a CSV or JSON file, normalizes column names, cleans data, 
-# adds missing fields, and saves the processed product catalog as a JSON file in the datasets directory.
-# It also calculates and returns statistics about the ingestion, such as the number of products processed and any invalid rows removed.
+import pandas as pd
+
+from services.catalog_store import postgres_catalog, stage_catalog
+from services.ranking import catalog_metadata, identity
+from config import CATALOG_PATH
+
+
+def text_field(value):
+    return str(value).strip() if pd.notna(value) else ""
+
 
 def parse_and_save_catalog(filename: str, file_contents: bytes) -> dict:
-    if filename.endswith('.csv'):
-        df = pd.read_csv(io.BytesIO(file_contents))
+    if filename.lower().endswith('.csv'):
+        df = pd.read_csv(io.BytesIO(file_contents), dtype=str, keep_default_na=False)
     else:
-        df = pd.read_json(io.BytesIO(file_contents))
+        rows = json.loads(file_contents)
+        if not isinstance(rows, list) or not rows or not all(isinstance(row, dict) for row in rows):
+            raise ValueError("Expected a JSON array of product objects")
+        df = pd.DataFrame(rows, dtype=object)
 
     # Normalize column names for consistent mapping
     df.columns = df.columns.str.lower().str.strip()
@@ -27,13 +34,15 @@ def parse_and_save_catalog(filename: str, file_contents: bytes) -> dict:
         'cost': 'price', 'amount': 'price',
         'desc': 'description', 'details': 'description',
         'stars': 'rating', 'review': 'rating',
-        'battery': 'battery life', 'battery_life': 'battery life',
+        'battery life': 'battery', 'battery_life': 'battery',
         'memory': 'ram'
     }
-    df.rename(columns=column_mapping, inplace=True)
+    df = df.rename(columns=column_mapping)
 
+    if df.columns.duplicated().any():
+        raise ValueError("Multiple columns map to the same product field")
     expected_details = ['name', 'brand', 'category', 'price', 'description', 'rating']
-    expected_specs = ['battery life', 'weight', 'ram', 'storage']
+    expected_specs = ['battery', 'weight', 'ram', 'storage']
 
     # Add missing columns with None to avoid KeyErrors
     for col in expected_details + expected_specs:
@@ -44,60 +53,77 @@ def parse_and_save_catalog(filename: str, file_contents: bytes) -> dict:
 
     # Validation: Remove products that don't have the minimum required information.
     df = df.dropna(subset=['name', 'price'])
-    valid_count = len(df)
-    invalid_rows = initial_count - valid_count
 
     products = []
-    
-    for _, row in df.iterrows(): #index not needed so _
+    seen = {}
+    duplicates = 0
+
+    for _, row in df.iterrows():
         # Clean price if it came in as string (e.g., "$99.99" or "₹45,000")
         raw_price = row['price']
 
+        if any(not pd.api.types.is_scalar(row[field]) for field in expected_details + expected_specs):
+            continue
+        if not isinstance(row["name"], str) or not row["name"].strip():
+            continue
         try:
-            if isinstance(raw_price, str):
-                cleaned_price = float(''.join(c for c in str(raw_price) if c.isdigit() or c == '.'))
-            else:
-                cleaned_price = float(raw_price)
+            cleaned_price = float(re.sub(r"^(?:₹|\$|INR|Rs\.?)\s*", "", str(raw_price).strip(), flags=re.I).replace(",", ""))
+            if not math.isfinite(cleaned_price) or cleaned_price < 0:
+                continue
         except (ValueError, TypeError):
-            cleaned_price = 0.0
+            continue
+        try:
+            cleaned_rating = float(row["rating"])
+            if not 0 <= cleaned_rating <= 5:
+                cleaned_rating = None
+        except (ValueError, TypeError):
+            cleaned_rating = None
 
-        try:
-            cleaned_rating = float(row['rating']) if pd.notna(row['rating']) else 4.0
-        except (ValueError, TypeError):
-            cleaned_rating = 4.0
+        name = row["name"].strip()
+        brand, category = catalog_metadata(name, text_field(row["brand"]), text_field(row["category"]))
 
         product = {
-            "id": str(uuid.uuid4()),
-            "name": str(row['name']),
-            "brand": str(row['brand']) if pd.notna(row['brand']) else "Generic",
-            "category": str(row['category']) if pd.notna(row['category']) else "Uncategorized",
+            "name": name,
+            "brand": brand,
+            "category": category,
             "price": cleaned_price,
-            "description": str(row['description']) if pd.notna(row['description']) else "",
+            "description": text_field(row["description"]),
             "rating": cleaned_rating,
-            "specs": {}
+            "specs": dict(row["specs"]) if isinstance(row.get("specs"), dict) else {}
         }
-        
+
         # Populate specs
         for spec in expected_specs:
-            if pd.notna(row[spec]):
+            if pd.api.types.is_scalar(row[spec]) and pd.notna(row[spec]) and str(row[spec]).strip():
                 product["specs"][spec] = str(row[spec])
-                
-        # Also grab any other columns not in details/specs
-        for col in df.columns:
-            if col not in expected_details and col not in expected_specs and pd.notna(row[col]):
-                product["specs"][col] = str(row[col])
 
+        for col in df.columns:
+            if col in expected_details + expected_specs + ["specs"]:
+                continue
+            value = row[col]
+            if pd.api.types.is_scalar(value) and pd.notna(value) and str(value).strip():
+                if col in ("id", "sku", "product_id"):
+                    product[col] = str(value).strip()
+                else:
+                    product["specs"][col] = str(value)
+
+        key = identity(product)
+        product["id"] = key
+        if key in seen:
+            if seen[key] != product:
+                raise ValueError("Conflicting entries share a product ID")
+            duplicates += 1
+            continue
+        seen[key] = product
         products.append(product)
 
-    # Storage
-    os.makedirs(DATASET_DIR, exist_ok=True)
-    
-    with open(CATALOG_PATH, "w", encoding="utf-8") as f:
-        json.dump(products, f, indent=2, ensure_ascii=False)  # save in json format.
-        # ensure ascii=false means it allows to keeep non english chars like emoji ,ruppess sign
-
+    if not products:
+        raise ValueError("No valid products with a name and non-negative price")
+    store = postgres_catalog()
     return {
         "status": "success",
-        "count": valid_count,
-        "invalid_rows": invalid_rows
+        "revision": store.stage(products) if store else stage_catalog(CATALOG_PATH, products),
+        "count": len(products),
+        "duplicates": duplicates,
+        "invalid_rows": initial_count - len(products) - duplicates,
     }

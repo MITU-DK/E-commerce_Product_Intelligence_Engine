@@ -1,80 +1,41 @@
 export const initialUploadState = {
-  file: null,                              // the selected File object
-  uploadStatus: { type: 'idle', message: '' },   // idle | loading | success | error
-  uploadDone: false,                       // true after a successful ingest
-  embedStatus: { type: 'idle', message: '' },    // idle | loading | success | error
+  file: null,
+  revision: null,
+  uploadStatus: { type: 'idle', message: '' },
+  embedStatus: { type: 'idle', message: '' },
 };
 
-export function uploadReducer(state, action) {
-  switch (action.type) {
-
-    // User selected or dropped a valid file
+export function uploadReducer(state, { type, payload }) {
+  switch (type) {
     case 'SET_FILE':
-      return {
-        ...state,
-        file: action.payload,
-        uploadStatus: { type: 'idle', message: '' },
-      };
-
-    // User tried to drop an unsupported file type
+      return { ...initialUploadState, file: payload };
     case 'INVALID_FILE':
-      return {
-        ...state,
-        uploadStatus: { type: 'error', message: 'Only CSV or JSON files are supported.' },
-      };
-
-    // Upload request has been sent — show spinner
+      return { ...initialUploadState, uploadStatus: { type: 'error', message: 'Choose a CSV or JSON file up to 50 MB.' } };
     case 'UPLOAD_START':
-      return {
-        ...state,
-        uploadStatus: { type: 'loading', message: 'Parsing and ingesting product catalog...' },
-        uploadDone: false,
-        embedStatus: { type: 'idle', message: '' },
-      };
-
-    // Upload succeeded — show success message with stats
+      return { ...state, uploadStatus: { type: 'loading', message: 'Checking catalog…' } };
     case 'UPLOAD_SUCCESS':
       return {
-        ...state,
-        file: null,
-        uploadDone: true,
+        ...initialUploadState,
+        revision: payload.revision,
         uploadStatus: {
           type: 'success',
-          message: `${action.payload.message} Ingested ${action.payload.count} products. Invalid rows dropped: ${action.payload.invalid_rows}.`,
+          message: `${payload.count} products staged. Skipped ${payload.invalid_rows} invalid rows and ${payload.duplicates} duplicates.`,
         },
       };
-
-    // Upload failed — show error
     case 'UPLOAD_ERROR':
-      return {
-        ...state,
-        uploadStatus: { type: 'error', message: action.payload },
-      };
-
-    // Embedding request sent — show spinner
+      return { ...state, uploadStatus: { type: 'error', message: payload } };
     case 'EMBED_START':
-      return {
-        ...state,
-        embedStatus: { type: 'loading', message: 'Generating AI embeddings and indexing into Qdrant...' },
-      };
-
-    // Embedding succeeded — show count of indexed products
+      return { ...state, embedStatus: { type: 'loading', message: 'Indexing products…' } };
     case 'EMBED_SUCCESS':
       return {
         ...state,
         embedStatus: {
           type: 'success',
-          message: `${action.payload.message} ${action.payload.indexed} products are now searchable by AI.`,
+          message: `${payload.indexed} searchable products. Generated ${payload.embedded} embeddings and reused ${payload.reused}.`,
         },
       };
-
-    // Embedding failed
     case 'EMBED_ERROR':
-      return {
-        ...state,
-        embedStatus: { type: 'error', message: action.payload },
-      };
-
+      return { ...state, embedStatus: { type: 'error', message: payload } };
     default:
       return state;
   }

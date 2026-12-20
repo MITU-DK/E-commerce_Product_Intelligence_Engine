@@ -1,4 +1,7 @@
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import { useEffect, useRef } from 'react';
+import { DebuggerPage } from "./pages/DebuggerPage";
+import { AnalyticsPage } from "./pages/AnalyticsPage";
+import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
 import { Navbar } from './components/Navbar';
 import { SearchPage } from './pages/SearchPage';
 import { ComparePage } from './pages/ComparePage';
@@ -8,19 +11,39 @@ import { CompareProvider } from './context/CompareContext';
 import { SearchProvider } from './context/SearchContext';
 import { CompareFloatingButton } from './components/CompareFloatingButton';
 
+function NavigationFocus() {
+  const { pathname } = useLocation();
+  const previous = useRef(pathname);
+  useEffect(() => {
+    const heading = document.querySelector('main h1');
+    document.title = (heading?.textContent || 'Catalog') + ' · Facet';
+    if (previous.current !== pathname && heading) {
+      heading.tabIndex = -1;
+      heading.focus({ preventScroll: true });
+      window.scrollTo(0, 0);
+    }
+    previous.current = pathname;
+  }, [pathname]);
+  return null;
+}
+
 function App() {
   return (
     <UploadProvider>
       <CompareProvider>
         <SearchProvider>
           <Router>
-            <div className="flex flex-col min-h-screen">
+            <div className="frame">
+              <a className="skipNav" href="#content">Skip to content</a>
+              <NavigationFocus />
               <Navbar />
-              <main className="flex-1 flex flex-col">
+              <main id="content" tabIndex={-1} className="page">
                 <Routes>
                   <Route path="/" element={<SearchPage />} />
                   <Route path="/compare" element={<ComparePage />} />
                   <Route path="/upload" element={<UploadPage />} />
+                  <Route path="/analytics" element={<AnalyticsPage />} />
+                  <Route path="/debug" element={<DebuggerPage />} />
                 </Routes>
               </main>
               <CompareFloatingButton />

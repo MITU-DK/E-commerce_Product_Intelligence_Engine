@@ -1,0 +1,19 @@
+id,name,brand,category,price,rating,ram,storage,weight,battery,finish,description
+demo-01,Lenovo Yoga Slim 7,Lenovo,laptop,57990,4.6,16GB,512GB,1.28kg,14 hours,Indigo,Lightweight 14-inch OLED laptop for travel and study with a backlit keyboard.
+demo-02,Sony WH-1000XM5,Sony,headphone,24990,4.8,,,250g,30 hours,Graphite,Over-ear wireless headphones with active noise cancellation and clear calls.
+demo-03,Google Pixel 9,Google,phone,64999,4.5,12GB,256GB,198g,4700mAh,Sage,Compact 5G phone with a bright display and wide-angle camera for travel photos.
+demo-04,Samsung Galaxy S24,Samsung,phone,54999,4.6,8GB,256GB,167g,4000mAh,Violet,Compact 5G smartphone with a high refresh rate screen and optical zoom.
+demo-05,HP Pavilion Plus 14,HP,laptop,48990,4.4,16GB,512GB,1.44kg,10 hours,Coral,14-inch laptop with an anti-glare display for everyday work and classes.
+demo-06,Bose QuietComfort,Bose,headphone,21900,4.7,,,240g,24 hours,Sand,Soft over-ear cushions and active noise cancellation for long flights.
+demo-07,Dell Inspiron 15,Dell,laptop,44990,4.3,16GB,512GB,1.65kg,9 hours,Blue,15-inch laptop with a full keyboard for office work and online learning.
+demo-08,JBL Tune 770NC,JBL,headphone,5499,4.3,,,232g,70 hours,Blue,Foldable Bluetooth headphones with adjustable noise cancellation.
+demo-09,OnePlus Nord 4,OnePlus,phone,27999,4.4,8GB,128GB,199g,5500mAh,Blue,Fast charging 5G phone with a large battery and OLED display.
+demo-10,Apple MacBook Air M2,Apple,laptop,79900,4.8,16GB,256GB,1.24kg,18 hours,Sage,Fanless laptop with a light aluminum chassis for mobile creative work.
+demo-11,Motorola Edge 50,Motorola,phone,22999,4.2,8GB,256GB,180g,5000mAh,Coral,Light 5G smartphone with a curved screen and telephoto lens.
+demo-12,Sennheiser Accentum,Sennheiser,headphone,10990,4.5,,,222g,50 hours,Sage,Wireless over-ear headphones with long battery life and detailed sound.
+demo-13,Asus Vivobook 16,Asus,laptop,39990,4.2,16GB,512GB,1.88kg,8 hours,Violet,Large laptop display for spreadsheets and multitasking.
+demo-14,Redmi Note 13,Redmi,phone,13999,4.1,6GB,128GB,174g,5000mAh,Graphite,Affordable 5G smartphone with a high resolution camera.
+demo-15,Sony WH-CH720N,Sony,headphone,7990,4.4,,,192g,35 hours,Violet,Lightweight noise cancelling headphones for commuting.
+demo-16,Acer Aspire 5,Acer,laptop,35990,4.1,8GB,512GB,1.7kg,8 hours,Sand,Budget student laptop with an SSD and a full HD webcam.
+demo-17,Samsung Galaxy M15,Samsung,phone,12999,4.2,6GB,128GB,217g,6000mAh,Indigo,Long battery life and a bright display for watching videos.
+demo-18,JBL Live 660NC,JBL,headphone,9499,4.2,,,265g,50 hours,Coral,Wireless headphones for calls and music with adjustable bass.

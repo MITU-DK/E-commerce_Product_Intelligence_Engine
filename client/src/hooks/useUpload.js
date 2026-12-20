@@ -1,96 +1,61 @@
 import { useContext } from 'react';
-import { UploadContext } from '../context/UploadContext';
+import { UploadContext, SearchContext, CompareContext } from '../context/contexts';
+import { request } from '../api';
 
-const API_BASE = 'http://localhost:5000/api';
-
-// useUpload — the single hook that UploadPage.jsx imports.
-// Returns:  state (current snapshot) + action handlers.
-// Pages stay clean — they just call handlers and read state, no business logic inside them.
-export const useUpload = () => {
+export function useUpload() {
   const { state, dispatch } = useContext(UploadContext);
+  const search = useContext(SearchContext);
+  const compare = useContext(CompareContext);
+  const busy = state.uploadStatus.type === 'loading' || state.embedStatus.type === 'loading';
 
-  // File selection handlers 
-
-  const handleFileChange = (e) => {
-    const selectedFile = e.target.files[0];
-    if (selectedFile) {
-      dispatch({ type: 'SET_FILE', payload: selectedFile });
-    }
-  };
-
-  const handleDragOver = (e) => {
-    e.preventDefault();
-  };
-
-  const handleDrop = (e) => {
-    e.preventDefault();
-    const droppedFile = e.dataTransfer.files[0];
-    if (droppedFile && (droppedFile.name.endsWith('.csv') || droppedFile.name.endsWith('.json'))) {
-      dispatch({ type: 'SET_FILE', payload: droppedFile });
-    } else {
+  function select(file) {
+    if (!file || busy) return;
+    if (!/\.(csv|json)$/i.test(file.name) || file.size > 50 * 1024 * 1024) {
       dispatch({ type: 'INVALID_FILE' });
+      return;
     }
-  };
+    dispatch({ type: 'SET_FILE', payload: file });
+  }
 
-  // API: Upload catalog to Node.js --> Python AI Service 
-
-  const handleUpload = async (e) => {
-    e.preventDefault();
-    if (!state.file) return;
-
+  async function handleUpload(event) {
+    event.preventDefault();
+    if (!state.file || busy) return;
     dispatch({ type: 'UPLOAD_START' });
-
-    const formData = new FormData();
-    formData.append('file', state.file);
-
+    const form = new FormData();
+    form.append('file', state.file);
     try {
-      const response = await fetch(`${API_BASE}/upload-catalog`, {
-        method: 'POST',
-        body: formData,
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error || 'Failed to upload catalog');
-      }
-
-      const result = await response.json();
-      dispatch({ type: 'UPLOAD_SUCCESS', payload: result });
+      const payload = await request('upload-catalog', { form });
+      dispatch({ type: 'UPLOAD_SUCCESS', payload });
     } catch (error) {
-      dispatch({ type: 'UPLOAD_ERROR', payload: error.message || 'Server error occurred during upload.' });
+      dispatch({ type: 'UPLOAD_ERROR', payload: error.message });
     }
-  };
+  }
 
-  // --- API: Trigger vector embedding via Node.js → Python AI Service ---
-
-  const handleEmbed = async () => {
+  async function handleEmbed() {
+    if (!state.revision || busy) return;
     dispatch({ type: 'EMBED_START' });
-
     try {
-      const response = await fetch(`${API_BASE}/embed-catalog`, {
-        method: 'POST',
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error || 'Failed to generate embeddings');
+      const payload = await request('embed-catalog', { json: { revision: state.revision } });
+      dispatch({ type: 'EMBED_SUCCESS', payload });
+      if (payload.mode !== 'unchanged') {
+        search.dispatch({ type: 'CLEAR_RESULTS' });
+        compare.dispatch({ type: 'CLEAR_COMPARE' });
       }
-
-      const result = await response.json();
-
-      dispatch({ type: 'EMBED_SUCCESS', payload: result });
-
     } catch (error) {
-      dispatch({ type: 'EMBED_ERROR', payload: error.message || 'Embedding failed. Is the AI service running?' });
+      dispatch({ type: 'EMBED_ERROR', payload: error.message });
     }
-  };
+  }
 
   return {
-    state,
-    handleFileChange,
-    handleDragOver,
-    handleDrop,
-    handleUpload,
-    handleEmbed,
+    state, busy, handleUpload, handleEmbed,
+    handleFileChange(event) {
+      select(event.target.files[0]);
+      event.target.value = '';
+    },
+    handleDragOver(event) { event.preventDefault(); },
+    handleDrop(event) {
+      event.preventDefault();
+      select(event.dataTransfer.files[0]);
+    },
   };
 }

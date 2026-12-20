@@ -1,65 +1,33 @@
-const AI_SERVICE_URL = process.env.AI_SERVICE_URL || 'http://localhost:8000';
+import { forward } from '../aiClient.js';
 
-// POST /api/search
-// Proxies the user's natural language query to the FastAPI search endpoint
-// and returns the ranked product results back to the frontend.
-export const searchProducts = async (req, res) => {
-  const { query, top_k } = req.body;
-
-  if (!query || !query.trim()) {
-    return res.status(400).json({ error: 'Query is required.' });
-  }
-
-  try {
-    const response = await fetch(`${AI_SERVICE_URL}/search`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ query, top_k: top_k || 5 }),
-    });
-
-    if (!response.ok) {
-      const errorData = await response.json();
-      return res.status(response.status).json({ error: errorData.detail || 'AI Service error.' });
+function queryHandler(path) {
+  return (req, res) => {
+    const { query, top_k, rerank } = req.body ?? {};
+    if (typeof query !== 'string' || !query.trim()) {
+      return res.status(400).json({ error: 'Query is required.' });
     }
+    const json = { query: query.trim() };
+    if (path !== 'query/parse') json.top_k = top_k ?? 5;
+    if (path === 'search/debug') json.rerank = rerank;
+    return forward(res, path, { json });
+  };
+}
 
-    const data = await response.json();
-    return res.status(200).json(data);
+export const searchProducts = queryHandler('search');
+export const debugSearch = queryHandler('search/debug');
+export const parseQuery = queryHandler('query/parse');
 
-  } catch (error) {
-    console.error('[searchController] Error contacting AI service:', error.message);
-    return res.status(503).json({ error: 'AI Service is unavailable. Is it running on port 8000?' });
-  }
-};
+export function searchStats(_req, res) {
+  res.set('Cache-Control', 'no-store');
+  return forward(res, 'search/stats', { method: 'GET', timeout: 4000 });
+}
 
-// POST /api/search/parse
-// Proxies the user's raw query to the Python AI service's /query/parse endpoint.
-// The AI service uses Groq LLM to extract structured filters (category, price, brand, etc.)
-// and returns them as a JSON object to the frontend (or other controllers).
-export const parseQuery = async (req, res) => {
-  const { query } = req.body;
+export function recommendations(req, res) {
+  return forward(res, 'recommendations', { json: req.body ?? {} });
+}
 
-  if (!query || !query.trim()) {
-    return res.status(400).json({ error: 'Query is required.' });
-  }
-
-  try {
-    const response = await fetch(`${AI_SERVICE_URL}/query/parse`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ query }),
-    });
-
-    if (!response.ok) {
-      const errorData = await response.json();
-      return res.status(response.status).json({ error: errorData.detail || 'AI Service error.' });
-    }
-
-    const data = await response.json();
-    return res.status(200).json(data);
-
-  } catch (error) {
-    console.error('[parseQuery] Error contacting AI service:', error.message);
-    return res.status(503).json({ error: 'AI Service is unavailable. Is it running on port 8000?' });
-  }
-};
-
+export function overview(req, res) {
+  res.set('Cache-Control', 'no-store');
+  const params = new URLSearchParams({ category: req.query.category ?? '', offset: req.query.offset ?? 0 });
+  return forward(res, 'catalog/overview?' + params, { method: 'GET' });
+}

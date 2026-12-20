@@ -3,6 +3,7 @@
 // Mirrors the same pattern as uploadReducer.js and compareReducer.js.
 
 export const initialSearchState = {
+  summary: null,
   query: '',                              // the current text in the search input
   results: [],                            // array of matched products from Qdrant
   filters: null,                          // the structured filters extracted by Groq LLM (Phase 6)
@@ -19,13 +20,15 @@ export const searchReducer = (state, action) => {
 
     case 'SEARCH_START':
       // Clear previous results and errors, show spinner
-      return { ...state, isLoading: true, error: null, results: [], filters: null };
+      return { ...state, requestId: action.requestId, isLoading: true, error: null, results: [], filters: null, summary: null };
 
     case 'SEARCH_SUCCESS':
+      if (state.requestId !== action.requestId) return state;
       // Populate results from the API response
-      return { ...state, isLoading: false, results: action.payload.results, filters: action.payload.filters };
+      return { ...state, isLoading: false, results: action.payload.results, filters: action.payload.filters, summary: action.payload.summary };
 
     case 'SEARCH_ERROR':
+      if (state.requestId !== action.requestId) return state;
       // Store the error message so the UI can display it
       return { ...state, isLoading: false, error: action.payload };
 

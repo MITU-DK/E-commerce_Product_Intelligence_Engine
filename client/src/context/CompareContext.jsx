@@ -1,7 +1,6 @@
-import { createContext, useReducer } from 'react';
+import { CompareContext } from './contexts';
+import { useReducer } from 'react';
 import { compareReducer, initialCompareState } from '../reducers/compareReducer';
-
-export const CompareContext = createContext();
 
 export const CompareProvider = ({ children }) => {
   const [state, dispatch] = useReducer(compareReducer, initialCompareState);

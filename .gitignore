@@ -24,3 +24,15 @@ logs/
 .DS_Store
 .vscode/
 .idea/
+
+# Derived from local marketplace exports
+/datasets/mixed_catalog.local.json
+/datasets/current_catalog.json.lock
+/datasets/current_catalog.json
+.env.*
+!.env.example
+AGENTS.md
+plan.md
+paln.md
+improvent.md
+improvement*.md

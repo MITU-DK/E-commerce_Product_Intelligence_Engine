@@ -1,5 +1,5 @@
 import { useContext } from 'react';
-import { CompareContext } from '../context/CompareContext';
+import { CompareContext } from '../context/contexts';
 
 export function useCompare() {
   const context = useContext(CompareContext);

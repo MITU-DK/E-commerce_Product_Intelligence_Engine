@@ -1,12 +1,14 @@
 import express from 'express';
-import { searchProducts, parseQuery } from '../controllers/searchController.js';
+import { searchProducts, debugSearch, parseQuery, searchStats, recommendations, overview } from '../controllers/searchController.js';
 
 const router = express.Router();
+router.get("/search/stats", searchStats);
+router.get('/catalog/overview', overview);
+router.post('/search/debug', debugSearch);
+router.post('/recommendations', recommendations);
 
-// POST /api/search  —natural language semantic product search
 router.post('/search', searchProducts);
 
-// POST /api/search/parse  —extract structured filters from raw query via Groq LLM
 router.post('/search/parse', parseQuery);
 
 export default router;

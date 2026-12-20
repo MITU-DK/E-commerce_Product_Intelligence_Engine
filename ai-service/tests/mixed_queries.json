@@ -1,0 +1,20 @@
+[
+  ["Chromebook under 25000", "chromebook"],
+  ["HP Victus", "victus"],
+  ["Lenovo Yoga", "yoga"],
+  ["Pavilion with Intel processor", "pavilion"],
+  ["Ryzen 7 notebook", "ryzen 7"],
+  ["Intel Celeron laptop", "celeron"],
+  ["Galaxy phone", "galaxy"],
+  ["iPhone", "iphone"],
+  ["Nord phone", "nord"],
+  ["Redmi phone", "redmi"],
+  ["Realme phones under 20000", "realme"],
+  ["Samsung Galaxy under 30000", "galaxy"],
+  ["wireless neckband", "neckband"],
+  ["earbuds for commuting", "buds"],
+  ["JBL earphones", "jbl"],
+  ["boAt headphones", "boat"],
+  ["bluetooth earbuds under 2000", "buds"],
+  ["lightweight neckband under 1000", "neckband"]
+]

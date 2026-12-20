@@ -1,28 +1,22 @@
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+
 from services.llm_service import parse_query_with_llm
+from services.query_plan import interpret
 
 router = APIRouter(prefix="/query", tags=["Query Understanding"])
 
-# Request body: just the raw user query string
+
 class ParseRequest(BaseModel):
-    query: str
+    query: str = Field(min_length=1, max_length=512)
+
 
 @router.post("/parse")
 def parse_query(request: ParseRequest):
-    """
-    Sends the user's raw natural language query to the Groq LLM
-    and returns a structured filter object (category, brand, price range, etc.)
-    consumed by the search pipeline for Hybrid Search.
-    """
-    if not request.query.strip():
-        raise HTTPException(status_code=400, detail="Query cannot be empty.")
-
+    query = request.query.strip()
+    if not query:
+        raise HTTPException(400, "Query cannot be empty")
     try:
-        filters = parse_query_with_llm(request.query)
-        return {
-            "query": request.query,
-            "filters": filters,
-        }
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Query parsing failed: {str(e)}")
+        return {"query": query, **interpret(query, parse_query_with_llm(query))}
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc

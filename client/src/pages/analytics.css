@@ -1,0 +1,25 @@
+.analytics { width:min(920px,92%); margin:40px auto 96px; color:#191d2c; }
+.analytics h1,.analytics h2 { font-family:var(--font-serif); font-weight:700; line-height:1.2 }
+.analytics h1 { font-size:clamp(1.65rem,4vw,2.6rem); letter-spacing:-.03em }
+.analytics h2 { font-size:1.35rem }
+.analytics p,.analytics dt,.analytics .axis { color:#505971; font-size:.9rem; margin-top:8px }
+.analytics a { text-decoration:underline }
+.stats-heading,.analytics .axis,.analytics .legend { display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap }
+.stats-heading button { border:1px solid #789087; padding:9px 15px; border-radius:8px;cursor:pointer }
+.stats-heading button:hover { background:#edf1ff }
+.analytics dl { display:grid; grid-template-columns:repeat(4,1fr); margin:32px 0; padding:18px 0; gap:14px; border-block:1px solid #c8d2ce }
+.analytics dd { font-size:1.8rem; font-weight:600; font-variant-numeric:tabular-nums }
+.analytics section { margin:32px 0 }
+.analytics .bars { display:flex; gap:3px; height:166px; margin-top:16px; border-bottom:1px solid #81998e; background:repeating-linear-gradient(#dde4e1 0 1px,transparent 1px 33.2px) }
+.analytics .bars button { display:flex; flex-direction:column; justify-content:flex-end; flex:1; min-width:0; cursor:pointer }
+.analytics .bars [aria-pressed=true] { background:#edf1ff }
+.analytics .found,.analytics .legend span::before { background:#354fd1 }
+.analytics .empty,.analytics .legend span:nth-child(2)::before { background:#ca801d }
+.analytics .failed,.analytics .legend span:last-child::before { background:#af3655 }
+.analytics .legend { justify-content:center; font-size:.85rem }
+.analytics .legend span::before { content:''; display:inline-block; width:10px; height:10px; margin-right:6px }
+.analytics table { width:100%; margin-top:20px; text-align:right; font-size:clamp(.75rem,2.4vw,.92rem) }
+.analytics th:first-child { text-align:left; text-transform:capitalize }
+.analytics td,.analytics th { padding:12px 2px; border-bottom:1px solid #c8d2ce }
+.analytics button:focus-visible { outline:3px solid #2353b0;outline-offset:2px }
+@media(max-width:580px){.analytics dl { grid-template-columns:repeat(2,1fr) }.analytics .bars{gap:1px}.analytics .readout{min-height:44px}}
