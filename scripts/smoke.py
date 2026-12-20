@@ -1,0 +1,38 @@
+"""Check the running Compose demo without publishing or changing catalog data."""
+import json
+import sys
+from urllib.request import Request, urlopen
+
+base = (sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8080").rstrip("/")
+
+
+def api(path, body=None):
+    data = None if body is None else json.dumps(body).encode()
+    request = Request(base + "/api/" + path, data, {"Content-Type": "application/json"})
+    with urlopen(request, timeout=90) as response:
+        return json.load(response)
+
+
+def main():
+    catalog = api("catalog/overview")
+    assert catalog["demo"] and catalog["count"] == 18, "Run against a fresh Facet demo"
+    assert len(api("catalog/overview?offset=12")["preview"]) == 6
+    query = {"query": "Laptops under ₹50,000"}
+    matches = api("search", query)
+    rows = matches["results"]
+    assert matches["version"] == catalog["version"]
+    assert len(rows) == 4 and all(p["price"] < 50000 and p["category"] == "laptop" for p in rows)
+    assert api("search", query)["cache_hit"]
+    trace = api("search/debug", dict(query, rerank=True))
+    assert trace["eligible"] == 4 and len(trace["ranks"]["reranked"]) == 4
+    assert api("compare", {"products": rows[:2]})["summary"]["verdict"]
+    related = api("recommendations", dict(query, product_id=rows[0]["product_id"], version=matches["version"]))
+    assert related["results"]
+    api("search/stats")
+    with urlopen(base + "/debug", timeout=10) as page:
+        assert b'id="root"' in page.read()
+    print("Demo passed: browse, search, cache, rerank, compare, alternatives, analytics and SPA routing")
+
+
+if __name__ == "__main__":
+    main()

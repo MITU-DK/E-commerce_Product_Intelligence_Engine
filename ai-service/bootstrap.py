@@ -1,0 +1,23 @@
+"""Prepare an empty Compose installation without replacing a user's upload."""
+from pathlib import Path
+
+import uvicorn
+
+from services.catalog_store import postgres_catalog
+from services.parser_service import parse_and_save_catalog
+from services.vector_service import encoder, publish_products
+
+
+def prepare():
+    store = postgres_catalog()
+    store.initialize()
+    head = store.status()
+    if not head["active"]:
+        revision = head["staged"] or parse_and_save_catalog("demo.csv", Path("demo.csv").read_bytes())["revision"]
+        store.process(publish_products, revision)
+    encoder()
+
+
+if __name__ == "__main__":
+    prepare()
+    uvicorn.run("main:app", host="0.0.0.0", port=8000)

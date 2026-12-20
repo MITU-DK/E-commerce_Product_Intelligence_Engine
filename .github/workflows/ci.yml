@@ -1,0 +1,63 @@
+name: Facet CI
+on: [push, pull_request]
+permissions:
+  contents: read
+
+jobs:
+  javascript:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            client/package-lock.json
+            server/package-lock.json
+      - run: npm ci && npm test && npm run lint && npm run build
+        working-directory: client
+      - run: npm ci && npm test
+        working-directory: server
+
+  python:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: test
+        ports: ['5432:5432']
+        options: --health-cmd="pg_isready -U postgres" --health-interval=3s --health-retries=20
+      qdrant:
+        image: qdrant/qdrant@sha256:75eab8c4ba42096724fdcfde8b4de0b5713d529dde32f285a1f86fdcb2c9e50c
+        ports: ['6333:6333']
+    defaults:
+      run:
+        working-directory: ai-service
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: |
+          pip install --index-url https://download.pytorch.org/whl/cpu torch==2.9.1+cpu
+          pip install -r requirements-test.txt
+      - run: python -m pytest -q
+        env:
+          TEST_CATALOG_DATABASE_URL: postgresql://postgres:test@127.0.0.1:5432/postgres
+          TEST_QDRANT_PORT: '6333'
+          HF_HUB_OFFLINE: '1'
+
+  demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up --build -d --wait
+      - run: python3 scripts/smoke.py
+      - if: failure()
+        run: docker compose logs --tail 80
+      - if: always()
+        run: docker compose down -v

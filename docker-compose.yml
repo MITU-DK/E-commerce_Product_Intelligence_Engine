@@ -1,12 +1,72 @@
-version: '3.8'
-
+name: facet
+x-service: &service
+  image: ${COMPOSE_PROJECT_NAME}-search:local
+  environment:
+    CATALOG_DATABASE_URL: postgresql://catalog:local-demo@db:5432/catalog
+    QDRANT_HOST: vectors
+    SEARCH_REDIS_URL: redis://cache:6379
+    SEARCH_RERANK: "${SEARCH_RERANK:-auto}"
+    GROQ_API_KEY: "${GROQ_API_KEY:-}"
 services:
-  qdrant:
-    image: qdrant/qdrant:latest
-    container_name: qdrant
-    ports:
-      - "6333:6333"
-      - "6334:6334"
-    volumes:
-      - ./qdrant_data:/qdrant/storage
-    restart: always
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: catalog
+      POSTGRES_USER: catalog
+      POSTGRES_PASSWORD: local-demo
+    volumes: [catalog:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "catalog"]
+      interval: 3s
+      retries: 30
+  vectors:
+    image: qdrant/qdrant@sha256:75eab8c4ba42096724fdcfde8b4de0b5713d529dde32f285a1f86fdcb2c9e50c
+    volumes: [vectors:/qdrant/storage]
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/6333"]
+      interval: 3s
+      retries: 30
+  cache:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "96mb", "--maxmemory-policy", "allkeys-lru"]
+  ai:
+    <<: *service
+    build: ./ai-service
+    volumes: [metrics:/app/.local]
+    depends_on:
+      db: {condition: service_healthy}
+      vectors: {condition: service_healthy}
+      cache: {condition: service_started}
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://localhost:8000/health')"]
+      interval: 5s
+      retries: 36
+  worker:
+    <<: *service
+    pull_policy: never
+    command: ["python", "catalog_admin.py", "worker"]
+    depends_on:
+      ai: {condition: service_healthy}
+  gateway:
+    build: ./server
+    environment:
+      AI_SERVICE_URL: http://ai:8000
+    depends_on:
+      ai: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5000/health').then(r => process.exit(r.ok ? 0 : 1))"]
+      interval: 3s
+      retries: 15
+  web:
+    build: ./client
+    ports: ["127.0.0.1:${FACET_PORT:-8080}:80"]
+    depends_on:
+      gateway: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/health"]
+      interval: 5s
+      retries: 20
+volumes:
+  catalog:
+  vectors:
+  metrics:

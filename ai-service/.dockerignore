@@ -1,0 +1,12 @@
+*
+!requirements.txt
+!config.py
+!main.py
+!routers/
+!services/
+!catalog_admin.py
+!demo.csv
+!bootstrap.py
+!fetch_models.py
+**/__pycache__
+**/*.pyc
