@@ -1,0 +1,16 @@
+{
+  "synthetic_products": 100000,
+  "unique_initial_texts": 100000,
+  "clients": 3,
+  "successful_reads_during_update": 3,
+  "initial_build_seconds": 377.96,
+  "update_seconds": 10.12,
+  "points_written": 3,
+  "reembedded": 1,
+  "runs": 100,
+  "python_peak_mib": 1067.7,
+  "searches_per_second": 5.02,
+  "p50_ms": 552.36,
+  "p95_ms": 972.21,
+  "p99_ms": 1153.65
+}

@@ -1,0 +1,10 @@
+{
+  "count": 99999,
+  "version": "isolated100k_v_c3ae8825304f0e524a2f_1f645ae47d",
+  "clients": 3,
+  "runs": 100,
+  "searches_per_second": 10.07,
+  "p50_ms": 294.74,
+  "p95_ms": 473.26,
+  "p99_ms": 500.99
+}

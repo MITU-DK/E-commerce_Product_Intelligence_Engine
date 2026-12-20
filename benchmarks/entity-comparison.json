@@ -1,0 +1,13 @@
+{
+  "pairs": 400,
+  "counts": {
+    "true_positive": 120,
+    "false_negative": 40,
+    "true_negative": 240
+  },
+  "errors": {
+    "extra words": 40
+  },
+  "precision": 1.0,
+  "recall": 0.75
+}

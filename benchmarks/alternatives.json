@@ -1,0 +1,38 @@
+{
+  "similarity": {
+    "seeds": 50,
+    "served": 50,
+    "suggestions": 150,
+    "cosine": 0.876,
+    "saving_inr": 2784.5867,
+    "same_brand": 0.7733,
+    "rating": 4.1071
+  },
+  "price": {
+    "seeds": 50,
+    "served": 50,
+    "suggestions": 150,
+    "cosine": 0.8728,
+    "saving_inr": 4829.2067,
+    "same_brand": 0.7733,
+    "rating": 4.0823
+  },
+  "brand": {
+    "seeds": 50,
+    "served": 50,
+    "suggestions": 150,
+    "cosine": 0.876,
+    "saving_inr": 2784.5867,
+    "same_brand": 0.7733,
+    "rating": 4.1071
+  },
+  "rating": {
+    "seeds": 50,
+    "served": 50,
+    "suggestions": 150,
+    "cosine": 0.875,
+    "saving_inr": 2881.86,
+    "same_brand": 0.7733,
+    "rating": 4.1458
+  }
+}
