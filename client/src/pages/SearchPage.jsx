@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { VisualSearch } from '../components/VisualSearch';
 import { Completions, Refinements } from '../components/Discovery';
 import { Search, X } from 'lucide-react';
@@ -51,6 +52,9 @@ export function SearchPage() {
     <div className="shop">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1>Product search</h1>
+        <Link className="labLink" to="/decide">
+          Explore trade-offs →
+        </Link>
         <VisualSearch run={run} />
       </div>
       <form onSubmit={handleSearch} role="search" className="searchBox">
@@ -104,6 +108,11 @@ export function SearchPage() {
       {!summary && !isLoading && <CatalogOverview preference={preference} />}
       {summary && !isLoading && (
         <section aria-label="Search details">
+          {summary.scenario && (
+            <Link className="labLink" to="/decide" state={{ scenario: summary.scenario }}>
+              {results.length ? 'Compare trade-offs' : 'Find a compromise'} with these filters →
+            </Link>
+          )}
           <div className="summaryLine">
             <h2 aria-live="polite">
               {results.length ? 'Top matches' : 'No matches'} for “{summary.query}”

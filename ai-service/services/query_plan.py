@@ -58,7 +58,7 @@ BRAND = r"\b(?:" + "|".join(b.lower() for b in BRANDS) + r")\b"
 NEGATIVE = re.compile(r"\b(?:not|except|without|excluding|avoid|no)\s+(" + BRAND +
                       r"(?:\s*(?:,|or|and)\s*" + BRAND + r")*)")
 PREFER = re.compile(r"\b(?:prefer(?:ably|red)?|ideally|if possible)\s+(.+?)(?=[,;]|\b(?:but|must|under|below|between|excluding|except)\b|$)")
-NUMBER = r"(?:₹|inr|rs\.?)?\s*(\d+(?:\.\d+)?)\s*(k|lakhs?)?\b"
+NUMBER = r"(?:₹|inr|rs\.?)?\s*(\d+(?:\.\d+)?)\s*(k|lakhs?)?\b(?!\.\d)"
 INTERVAL = re.compile(r"\b(?:between\s+|from\s+)?" + NUMBER + r"\s*(?:to|[-–]|and)\s*" + NUMBER)
 OP = r"no more than|no less than|less than|more than|under|below|up to|at most|max(?:imum)?|above|over|at least|min(?:imum)?"
 COMPARISON = re.compile(r"\b(" + OP + r")\s*" + NUMBER)
@@ -171,6 +171,8 @@ def interpret(query, hints=None):
     preferences = [m[1].strip() for m in PREFER.finditer(retrieval)]
     hard = PREFER.sub(" ", retrieval)
     filters = {}
+    if panel := re.search(r"\b(oled|amoled|ips|lcd)\b", hard):
+        filters["display"] = panel[1].upper()
     if detected := category(hard):
         filters["category"] = detected
     brands = [b for b in BRANDS if re.search(rf"\b{b.lower()}\b", hard)]

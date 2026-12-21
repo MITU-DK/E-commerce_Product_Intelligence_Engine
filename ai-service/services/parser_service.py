@@ -14,7 +14,7 @@ def text_field(value):
     return str(value).strip() if pd.notna(value) else ""
 
 
-def parse_and_save_catalog(filename: str, file_contents: bytes) -> dict:
+def parse_catalog(filename: str, file_contents: bytes):
     if filename.lower().endswith('.csv'):
         df = pd.read_csv(io.BytesIO(file_contents), dtype=str, keep_default_na=False)
     else:
@@ -122,11 +122,15 @@ def parse_and_save_catalog(filename: str, file_contents: bytes) -> dict:
 
     if not products:
         raise ValueError("No valid products with a name and non-negative price")
+    return products, {"count": len(products), "duplicates": duplicates,
+                      "invalid_rows": initial_count - len(products) - duplicates}
+
+
+def parse_and_save_catalog(filename: str, file_contents: bytes) -> dict:
+    products, report = parse_catalog(filename,file_contents)
     store = postgres_catalog()
     return {
         "status": "success",
         "revision": store.stage(products) if store else stage_catalog(CATALOG_PATH, products),
-        "count": len(products),
-        "duplicates": duplicates,
-        "invalid_rows": initial_count - len(products) - duplicates,
+        **report,
     }

@@ -1,0 +1,314 @@
+.decide {
+  color: #191d2c;
+  overflow-wrap: anywhere;
+}
+.decide p,
+.decide small,
+.decide dt,
+.decide .line span,
+.decide .counts {
+  color: #535f75;
+}
+.decide p {
+  margin: 7px 0 12px;
+}
+.decide small {
+  display: block;
+  font-size: 12px;
+}
+.decide .line {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.decide .line > :first-child {
+  margin-right: auto;
+}
+.decide button,
+.decide a,
+.decide summary {
+  font-weight: 600;
+  color: var(--accent);
+}
+.decide button:not(.plot button) {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 3px;
+}
+.decide button:hover:not(:disabled) {
+  text-decoration: underline;
+}
+.decide button:disabled {
+  color: #697489;
+}
+.labGrid {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  gap: 28px;
+  margin-top: 26px;
+  align-items: start;
+}
+.decide section,
+.decide details {
+  border: 1px solid var(--line);
+  padding: 20px;
+  border-radius: 14px;
+  background: white;
+  min-width: 0;
+}
+.decide h2 {
+  font-size: 18px;
+}
+.decide select,
+.decide input[type='number'] {
+  border: 1px solid #bdc6d6;
+  background: white;
+  padding: 6px 9px;
+  border-radius: 7px;
+  max-width: 100%;
+  min-width: 0;
+  font-size: 14px;
+}
+.decide select {
+  text-transform: capitalize;
+}
+.requirements {
+  font-size: 13px;
+}
+.requirements select,
+.frontier > select {
+  width: 100%;
+}
+.requirements .line select {
+  width: auto;
+}
+.constraint {
+  padding: 10px 0 14px;
+  border-top: 1px solid var(--line);
+}
+.constraint label {
+  font-size: 14px;
+  font-weight: 650;
+}
+.constraint input {
+  flex: 1;
+  width: 80px;
+  accent-color: var(--accent);
+}
+.constraint input[type='range'] {
+  height: 34px;
+}
+.constraint button[aria-pressed='false'] {
+  color: #535f75;
+}
+.decisionResults {
+  display: grid;
+  grid-template-columns: 100%;
+  gap: 16px;
+  min-width: 0;
+}
+.counts,
+.decide dl,
+.scenarios {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  font-size: 13px;
+}
+.counts {
+  padding: 4px 12px 10px;
+}
+.counts b {
+  display: block;
+  font-size: 26px;
+  letter-spacing: -0.04em;
+  color: #191d2c;
+}
+.counts div:nth-child(2) b,
+.pick strong,
+.scenarios strong {
+  color: var(--accent);
+}
+.decide section.pick {
+  border-color: #c3cef8;
+  background: linear-gradient(#f2f5ff, #fff 75%);
+}
+.item {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  margin: 18px 0;
+}
+.item > div:first-child {
+  flex: 0 0 110px;
+}
+.item svg,
+.item img {
+  width: 100%;
+  height: 85px;
+  object-fit: contain;
+}
+.item b {
+  font-size: 23px;
+  letter-spacing: -0.035em;
+}
+.decide dl {
+  grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+  border-block: 1px solid var(--line);
+  padding: 14px 0;
+  margin-bottom: 10px;
+}
+.decide dd {
+  font-size: 17px;
+  font-weight: 630;
+}
+.decide .miss dd {
+  color: #9c4900;
+}
+.moves button {
+  width: 100%;
+  justify-content: space-between;
+  text-align: left;
+  border-top: 1px solid var(--line);
+}
+.moves button b {
+  white-space: nowrap;
+  font-weight: 550;
+}
+.moves small {
+  font-weight: 400;
+  margin: 4px 0;
+}
+.plot {
+  position: relative;
+  margin: 25px 26px 46px 78px;
+  height: 170px;
+  border: 1px solid #c6cede;
+  background: linear-gradient(#e3e6ed 1px, transparent 1px) 0 0/100% 25%;
+}
+.plot span {
+  position: absolute;
+  font-size: 12px;
+  color: #535f75;
+}
+.plot span:nth-child(-n + 2) {
+  right: calc(100% + 14px);
+  white-space: nowrap;
+  top: -9px;
+}
+.plot span:nth-child(2) {
+  top: auto;
+  bottom: -9px;
+}
+.plot span:nth-child(n + 3) {
+  top: calc(100% + 12px);
+  left: -12px;
+}
+.plot span:nth-child(4) {
+  left: auto;
+  right: -12px;
+}
+.plot button {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  transform: translate(-50%, 50%);
+  border-radius: 50%;
+  background: radial-gradient(#4562ce 31%, white 32% 40%, transparent 41%);
+}
+.plot button[aria-pressed='true'],
+.plot button:hover {
+  background: radial-gradient(#a24a00 40%, white 41% 49%, #fbd3ab 50%);
+  z-index: 1;
+}
+.scenarios {
+  grid-template-columns: 1fr 1fr;
+}
+@media (max-width: 1100px) {
+  .labGrid {
+    gap: 14px;
+    grid-template-columns: 248px minmax(0, 1fr);
+  }
+  .decide section {
+    padding: 14px;
+  }
+  .requirements h2 {
+    font-size: 16px;
+  }
+  .decide .line {
+    gap: 6px;
+  }
+}
+@media (max-width: 760px) {
+  .labGrid {
+    display: block;
+  }
+  .requirements {
+    margin-bottom: 20px;
+  }
+  .counts {
+    padding: 0;
+    gap: 6px;
+    font-size: 12px;
+  }
+  .counts b {
+    font-size: 22px;
+  }
+  .item {
+    display: block;
+  }
+  .item svg,
+  .item img {
+    margin-bottom: 10px;
+  }
+  .scenarios {
+    grid-template-columns: 1fr;
+  }
+  .decide dl {
+    grid-template-columns: 1fr 1fr;
+  }
+  .decide .requirements {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 14px;
+  }
+  .requirements > :not(.constraint) {
+    grid-column: 1/-1;
+  }
+  .constraint {
+    min-width: 0;
+  }
+  .constraint .line label {
+    width: 100%;
+  }
+  .constraint .line select {
+    padding: 6px 2px;
+  }
+  .constraint input {
+    width: 34px;
+    padding-inline: 3px !important;
+  }
+}
+.decisionResults[aria-busy='true'] {
+  opacity: 0.65;
+}
+.decide dd.target {
+  font-size: 12px;
+  color: #535f75;
+  font-weight: 400;
+}
+.decide p.explain {
+  color: #8a4200;
+  font-weight: 550;
+  font-size: 13px;
+}
+.decide .jump {
+  display: none;
+}
+@media (max-width: 760px) {
+  .decide .jump {
+    display: inline-block;
+  }
+}

@@ -406,3 +406,16 @@ def test_browse_pages_and_category_totals(db, monkeypatch):
     assert last["total"] == 13 and [p["id"] for p in last["preview"]] == ["demo-12"]
     assert client.get("/catalog/overview?category=missing").json()["total"] == 0
     assert client.get("/catalog/overview?offset=-1").status_code == 422
+
+
+def test_decision_snapshot_guard_and_exact_panel(db, monkeypatch):
+    from routers import search
+    vs.publish(db, [dict(PRODUCT, description="14-inch OLED laptop")], Encoder())
+    index = vs.Snapshot(db, vs.current(db))
+    monkeypatch.setattr(search, "active_snapshot", lambda: index)
+    client = TestClient(app)
+    request = dict(category="laptop", goals={"display": dict(op="eq", target="OLED", locked=True)})
+    assert client.post("/decisions", json=dict(request, version="old")).status_code == 409
+    answer = client.post("/decisions", json=dict(request, version=index.name)).json()
+    assert answer["exact"] == 1 and answer["version"] == index.name
+    assert answer["options"][0]["product"]["specs"]["display"] == "OLED"

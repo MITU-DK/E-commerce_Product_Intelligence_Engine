@@ -76,6 +76,7 @@ export const useSearch = () => {
           results: mapped,
           filters: data.filters,
           summary: {
+            scenario: data.scenario ? {...data.scenario, version:data.version} : null,
             selection,
             history,
             facets: data.facets,

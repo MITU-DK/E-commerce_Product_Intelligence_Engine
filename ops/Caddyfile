@@ -1,0 +1,10 @@
+# For a host-installed Caddy instance. Leave Compose bound to loopback.
+{$FACET_DOMAIN} {
+	encode zstd gzip
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		X-Frame-Options DENY
+	}
+	reverse_proxy 127.0.0.1:{$FACET_PORT:8080}
+}

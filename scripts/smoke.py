@@ -25,6 +25,15 @@ def main():
     )
     query = {"query": "Laptops under ₹50,000"}
     matches = api("search", query)
+    locked = api("decisions", matches["scenario"])
+    assert locked["exact"] == locked["feasible"] == 4
+    assert locked["version"] == catalog["version"]
+    blocked = api("search", {"query": "OLED laptop under 50000", "selection": {}})["scenario"]
+    assert not api("decisions", blocked)["options"]
+    blocked["goals"]["price"]["locked"] = False
+    move = api("decisions", blocked)["relaxations"][0]
+    blocked["goals"].update(move["edits"])
+    assert api("decisions", blocked)["exact"] == move["matches"] == 1
     rows = matches["results"]
     assert matches["version"] == catalog["version"]
     assert len(rows) == 4 and all(p["price"] < 50000 and p["category"] == "laptop" for p in rows)

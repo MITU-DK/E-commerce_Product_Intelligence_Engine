@@ -1,10 +1,10 @@
 # Facet · E-commerce Product Intelligence Engine
 
-Facet searches a product catalog by meaning, exact terms and constraints. A shopper can ask for **“Laptops under ₹50,000”**, choose from four qualifying demo models and find cheaper alternatives. A developer can replay the query to inspect rejected products, ranking changes and time spent at each stage.
+**What would I have to change to find a laptop that fits?** Facet combines keyword and semantic search with an interactive decision lab. Lock the requirements that matter, see what ruled products out and test how a different budget or weight limit changes the shortlist. Developers can replay retrieval and ranking in the search debugger.
 
 ![Facet demo showing a budget search, two selected laptops, side-by-side comparison and a ranking trace](media/demo.gif)
 
-[Run locally](#run-locally) · [Architecture](#architecture) · [Benchmarks](#benchmarks) · [Verification](#verification)
+[Run locally](#run-locally) · [Decision lab](#decision-lab) · [Architecture](#architecture) · [Benchmarks](#benchmarks) · [Verification](#verification)
 
 ## Run locally
 
@@ -43,6 +43,37 @@ docker compose exec gateway node promote.js YOUR_USERNAME
 
 The upload page shows pending jobs, retry attempts, errors and completed revisions. Use **Restore** to republish a previous revision. Stable supplier IDs preserve wishlists across price changes. Use `seller` with `mpn` and brand or a valid GTIN for matching offers. Put review strings in the CSV `reviews` column separated by `|`.
 
+## Decision lab
+
+Try [Decide](http://localhost:8080/decide) with the bundled demo. Keep 16 GB RAM locked and ask for OLED, at most ₹50,000 and at most 1,300 g. No demo laptop satisfies all four. Save scenario A, raise the price ceiling to ₹56,990, then check the Lenovo offer. Restore A and try another compromise. You can also start from a search such as `OLED laptop under 50000`. Search requirements start locked. Unlock only what you are willing to change.
+
+![Facet Decision lab showing the effect of removing the panel requirement, comparing scenarios and changing priorities on a historical catalog](media/decisions.gif)
+
+The recording uses a larger historical catalog. On those 1,328 laptop offers, dropping the panel requirement admits four offers. Keeping OLED and the weight limit requires ₹95,700. Allowing 1,700 g instead brings the OLED threshold down to ₹53,990. Missing panel values do not count as verified OLED.
+
+### How a decision is made
+
+1. `POST /api/decisions` reads one catalog snapshot. It checks every offer in the chosen category against fixed filters and locked goals. A stale version returns HTTP 409. Counts include separate sellers. Rejection counts overlap.
+2. The [decision engine](ai-service/services/decisions.py) excludes offers missing a requested numeric value. For each flexible numeric miss it charges `priority × |actual − target| / max(target, 1)`, with a small positive floor for strict inequalities. A missing or different panel costs its full priority. The weights describe the shopper’s preferences.
+3. The engine sorts objective vectors and keeps the Pareto frontier. Lower price is always an objective. The other directions follow the requested bounds, with distance used for equality. A candidate survives when no alternative is at least as good everywhere and strictly better somewhere. This scan can be quadratic for a large frontier.
+4. Results prioritize lower loss, fewer changes, objective order and stable ID. The simulator checks single-priority changes against the whole frontier. It also proposes up to eight edits grouped by affected fields, preferring fewer fields and then lower weighted loss. It recounts the catalog for every proposed change. These are discrete catalog thresholds, with no guarantee about products outside the catalog.
+
+### Historical catalog
+
+The optional local build combined 1,724 priced Flipkart listings with 991 offers from a [pinned Smartprix laptop export](https://github.com/krrishrana962-DATA/Smartprix-Laptop-Dataset---Data-Cleaning/tree/bfa9afa57316a4cd1ca191252312c4c48c74cd7d). The importer checks the Smartprix file hash, keeps source IDs distinct and collapses duplicate records within each source. These are historical prices. Only 43 laptop offers have recognized panels. Spec score is supplied by the source. Battery capacity and listed runtime are distinct fields. Images may fall back to illustrations.
+
+Raw exports are excluded from Git. With the Python dependencies installed, put your own `flipkart_laptops.csv`, `flipkart_mobile_data.csv` and `flipkart_earphones.csv` in one input directory and download the pinned `Cleaned.csv`. Use new output paths.
+
+```sh
+cd ai-service
+mkdir -p .local
+python build_catalog.py /path/to/exports .local/mixed.json
+python marketplace.py .local/mixed.json /path/to/Cleaned.csv .local/market.json
+python evaluate_decisions.py .local/market.json
+```
+
+The evaluator runs offline. To replace the demo, publish the resulting JSON through **Upload** as an administrator. Verify redistribution rights before sharing any third-party data or images.
+
 ## Architecture
 
 ```text
@@ -65,6 +96,17 @@ Browser ── React served by Nginx ── /api ── Express ── FastAPI
 **Local boundary.** Only the web port binds to the host, on loopback. The Compose gateway restricts uploads, publication and job history to administrators. It uses scrypt password hashes, seven-day HTTP-only session cookies and rate limits on sign-in and registration. Search traces and aggregate analytics are available to guests. Keep the stack private. Standalone development servers without ACCOUNTS_URL lack the Compose access controls. The default comparison uses catalog data. Passing `GROQ_API_KEY` to Compose enables optional external processing of queries and product details. Leave it unset to keep those operations local.
 
 ## Benchmarks
+
+### Decision correctness on 2,715 historical offers
+
+The [evaluation](ai-service/evaluate_decisions.py) sweeps 54 generated laptop and phone scenarios with locked RAM and flexible price plus weight or battery capacity. An independent pairwise check using the same normalized values agreed on all 891 frontier memberships. All 138 proposed edits reproduced their stated counts. All 21 searches with zero exact results had an alternative satisfying the lock. Twelve distinct offers took first place.
+
+| Local operation | Median | p95 |
+| --- | ---: | ---: |
+| Eligibility and exact count only | 0.42 ms | 0.83 ms |
+| Decision including frontier, edits and priority changes | 14.39 ms | 31.68 ms |
+
+The [recorded run](benchmarks/decisions.json) measures sequential in-process calls after normalization. It excludes HTTP, indexing and rendering. The decision function handled about 60 scenarios per second. The evaluator process peaked at 43.6 MiB RSS on Linux. This excludes the application stack. On recovered cases mean weighted loss was 3.43 for the optimizer, 3.51 for cheapest eligible and 5.82 for fewest changes then price. The optimizer directly minimizes that metric. Shopper preference and conversion remain untested.
 
 ### Ranking on independently judged products
 
@@ -138,6 +180,13 @@ OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 python scale_check.py --port 6333 --size 100
 The current script exercises the optimized implementation. The historical baseline and quality table are recorded runs. The marketplace export is excluded from Git. For a compatible indexed catalog, [evaluate.py](ai-service/evaluate.py) accepts [query and title pairs](ai-service/tests/extended_queries.json). [prepare_review.py](ai-service/prepare_review.py) and [judgments.py](ai-service/judgments.py) support a separate blinded evaluation.
 
 ## Operations
+
+### Hosting configuration
+
+[compose.deploy.yaml](compose.deploy.yaml) is an optional override for a separate installation with fresh volumes, restart policies, secure cookies and a required database password. Store a random hex password in a secret manager as `FACET_DB_PASSWORD` before first boot. Changing it later requires a coordinated database password rotation. Validate without starting services using `docker compose -f docker-compose.yml -f compose.deploy.yaml config --quiet`.
+
+The web port stays on loopback. [ops/Caddyfile](ops/Caddyfile) is a host-side reverse proxy template using `FACET_DOMAIN` and the same `FACET_PORT` as Compose. Secure cookies require HTTPS. Before public access, configure DNS, TLS, request limits, backup and restore, and access controls for guest analytics and debug endpoints. The local checks cover Compose startup and proxy configuration syntax. Public hosting and real-user testing are pending.
+
 
 Set `SEARCH_EXPERIMENT=true` when starting Compose to enable a signed-in hybrid versus adaptive comparison. The gateway assigns each account to one group. It records the product IDs shown and the first result opened within an hour. The admin analytics view reports search-level click rates over 30 days. Guest searches are excluded. No real-user lift has been measured.
 

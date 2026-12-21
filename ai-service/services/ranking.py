@@ -69,7 +69,14 @@ def normalize(row):
         match = re.search(pattern, features + " " + p["name"], re.I)
         if match and not specs.get(field):
             specs[field] = next(v for v in match.groups() if v)
+    panel = str(specs.get("display", ""))+" "+name_for_panel(p)
+    if match := re.search(r"\b(OLED|AMOLED|IPS|LCD|TN|VA)\b", panel, re.I):
+        specs['display'] = match[1].upper()
     return p
+
+
+def name_for_panel(p):
+    return " ".join([p['name'],str(p.get('description') or ''),str(p['specs'].get('key features',''))])
 
 
 def document(p):
@@ -81,6 +88,8 @@ def document(p):
 
 
 def first_failure(p, filters):
+    if filters.get("display") and str(p["specs"].get("display","")).upper()!=filters["display"]:
+        return "display"
     for key in ("brand", "category"):
         if filters.get(key) and str(p.get(key, "")).casefold() != filters[key].casefold():
             return key

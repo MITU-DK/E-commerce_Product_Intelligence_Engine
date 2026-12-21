@@ -74,6 +74,7 @@ export function CatalogOverview({ preference }) {
           {category ? categories[category.toLowerCase()]?.[0] || category : 'All products'}{' '}
           <small>{data.total.toLocaleString('en-IN')}</small>
         </h2>
+        {data.archive && <span>Historical listings · Prices may have changed</span>}
         {data.demo && <span>Demo catalog · Illustrative prices</span>}
       </div>
       <div className="cards">

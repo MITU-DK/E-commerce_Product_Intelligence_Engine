@@ -1,0 +1,26 @@
+# Separate project and volumes. Use a fresh URL-safe password before first start.
+name: facet-host
+x-catalog: &catalog
+  CATALOG_DATABASE_URL: postgresql://catalog:${FACET_DB_PASSWORD:?set a random hex database password}@db:5432/catalog
+services:
+  db:
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${FACET_DB_PASSWORD:?set a random hex database password}
+  ai:
+    restart: unless-stopped
+    environment: *catalog
+  worker:
+    restart: unless-stopped
+    environment: *catalog
+  gateway:
+    restart: unless-stopped
+    environment:
+      COOKIE_SECURE: "true"
+      ACCOUNTS_URL: postgresql://catalog:${FACET_DB_PASSWORD:?set a random hex database password}@db:5432/catalog
+  web:
+    restart: unless-stopped
+  vectors:
+    restart: unless-stopped
+  cache:
+    restart: unless-stopped

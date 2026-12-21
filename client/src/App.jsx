@@ -1,3 +1,4 @@
+import { Decisions } from './pages/Decisions';
 import { Account } from './context/Account';
 import { Saved } from './pages/Saved';
 import { useEffect, useRef } from 'react';
@@ -44,6 +45,7 @@ function App() {
                 <Navbar />
                 <main id="content" tabIndex={-1} className="page">
                   <Routes>
+                    <Route path="/decide" element={<Decisions />} />
                     <Route path="/saved" element={<Saved />} />
                     <Route path="/" element={<SearchPage />} />
                     <Route path="/compare" element={<ComparePage />} />

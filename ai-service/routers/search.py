@@ -6,6 +6,7 @@ from fastapi import APIRouter, HTTPException, Query, UploadFile
 from pydantic import BaseModel, Field
 
 from services import search_metrics, learned
+from services.decisions import Scenario, decide, from_filters
 from services.discovery import Selection, refine, translate
 from services.ranking_policy import RankingPolicy
 from services.search_trace import SearchTrace
@@ -64,7 +65,11 @@ def run_search(request, started):
     if request.selection is not None:
         filters, facets, total = refine(index, filters, request.selection)
         if not total:
-            return {"query":query, **plan, "facets":facets, "eligible":0, "results":[], "count":0,
+            # A conflicting facet can overwrite a mandatory query filter. Never carry that into a decision.
+            compatible = all(filters.get(k) == v for k, v in plan["filters"].items()
+                             if k in ("category", "brand", "ram", "storage"))
+            return {"query":query, **plan, "scenario": from_filters(filters) if compatible else None,
+                    "facets":facets, "eligible":0, "results":[], "count":0,
                     "ranking":"filtered", "ranking_reason":"no_candidates", "version":index.name,
                     "cache_hit":False, "elapsed_ms":round((perf_counter()-started)*1000,2)}
         plan["filters"] = filters
@@ -102,7 +107,7 @@ def run_search(request, started):
         explanation = explanations.get(product["product_id"])
         product["ai_explanation"] = explanation if isinstance(explanation, str) else ""
     elapsed = round((perf_counter() - started) * 1000, 2)
-    return {"query": query, **plan, "facets": facets, "eligible": total, "results": results, "count": len(results),
+    return {"query": query, **plan, "scenario":from_filters(filters), "facets": facets, "eligible": total, "results": results, "count": len(results),
             "ranking": cached["ranking"], "ranking_reason": cached["reason"], "version": index.name,
             "cache_hit": hit, "elapsed_ms": elapsed}
 
@@ -160,6 +165,7 @@ def overview(category: str = "", offset: int = Query(default=0, ge=0)):
     names = sorted(index.categories, key=lambda key: (-len(index.categories[key]), key))
     return {
         "count": len(index.browse), "version": index.name, "demo": index.demo,
+        "archive": any(r["specs"].get("source") in ("Flipkart", "Smartprix") for r in rows[offset:offset + 12]),
         "preview": [card(index, row) for row in rows[offset:offset + 12]], "total": len(rows),
         "categories": [{"name": key, "count": len(index.categories[key])} for key in names[:6]],
     }
@@ -217,3 +223,19 @@ def visual(file: UploadFile):
         return {"category": category, "version": index.name, "results": [card(index,index.products[i]) for i in ids]}
     finally:
         vision.gate.release()
+
+
+@router.post("/decisions")
+def decisions(request: Scenario):
+    try:
+        index = active_snapshot()
+    except LookupError as exc:
+        raise HTTPException(409,"Index the catalog first.") from exc
+    except Exception as exc:
+        raise HTTPException(503, "Cannot verify the active catalog. Retry shortly.") from exc
+    if request.version and request.version != index.name:
+        raise HTTPException(409,"Catalog changed. Reload the decision to use current prices.")
+    result = decide(index, request)
+    for option in result["options"]:
+        option["product"] = card(index, option["product"])
+    return result

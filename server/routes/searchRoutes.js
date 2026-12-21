@@ -27,6 +27,7 @@ router.post('/search/debug', debugSearch);
 router.post('/recommendations', recommendations);
 
 router.post('/search', searchProducts);
+router.post('/decisions', (req, res) => forward(res, 'decisions', { json: req.body ?? {} }));
 
 router.post('/search/parse', parseQuery);
 

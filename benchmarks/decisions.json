@@ -1,0 +1,26 @@
+{
+  "input_sha256": "49ee6698df916de57c4d1714a800e5bb1a8b366f2f1c5bf1159fc9b436c9c639",
+  "offers": 2715,
+  "scenarios": 54,
+  "unique_winners": 12,
+  "verified_frontier_members": 891,
+  "no_exact": 21,
+  "verified_edits": 138,
+  "recovered": 21,
+  "mean_loss_on_recovered": {
+    "cheapest": 3.5082,
+    "fewest_changes_then_price": 5.8238,
+    "weighted": 3.4335
+  },
+  "filter_scan": {
+    "p50_ms": 0.421,
+    "p95_ms": 0.829,
+    "sequential_per_second": 2138.89
+  },
+  "decision_function": {
+    "p50_ms": 14.392,
+    "p95_ms": 31.677,
+    "sequential_per_second": 60.25
+  },
+  "linux_process_max_rss_kib": 44644
+}

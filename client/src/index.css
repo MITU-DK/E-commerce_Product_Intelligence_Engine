@@ -312,3 +312,34 @@ main h2 {
     right: 4px;
   }
 }
+.labLink {
+  color: var(--accent);
+  font-weight: 600;
+  margin-left: auto;
+}
+.labLink:hover {
+  text-decoration: underline;
+}
+@media (max-width: 900px) {
+  .side {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 560px) {
+  .side {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    row-gap: 5px;
+  }
+  .side a {
+    flex-direction: column;
+  }
+  .brand {
+    grid-column: auto;
+    font-size: 16px;
+    justify-content: center;
+    padding: 0;
+  }
+  .brand svg {
+    width: 18px;
+  }
+}
