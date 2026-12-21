@@ -2,6 +2,7 @@ from types import SimpleNamespace
 import json
 import pytest
 
+from services.eligibility import Columns
 from services.discovery import Selection, Suggestions, refine, translate
 from services.query_plan import interpret
 from services.reviews import summarize
@@ -20,7 +21,7 @@ ROWS = {
         [("Dell", 45000, "16 GB DDR4", 4.2), ("HP", 35000, "8GB", None), ("Asus", 50000, "16GB", 4.6)]
     )
 }
-INDEX = SimpleNamespace(products=ROWS)
+INDEX = SimpleNamespace(products=ROWS, columns=Columns(list(ROWS), ROWS))
 
 
 def test_facets_keep_text_limits_and_count_other_brands():

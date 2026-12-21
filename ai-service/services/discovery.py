@@ -1,16 +1,14 @@
 """Catalog-aware completions and structured refinements."""
 
 from bisect import bisect_left
-from collections import Counter
 from functools import cached_property
 import re
 
+import numpy as np
 from pydantic import BaseModel, Field
 from rapidfuzz import process, fuzz
 
 from services.query_plan import bound
-from services.query_units import capacity
-from services.ranking import first_failure
 
 
 class Selection(BaseModel):
@@ -61,30 +59,28 @@ class Suggestions:
 
 def refine(index, filters, selected):
     # Counts exclude a facet's own selection, so changing the brand stays possible.
-    facets = {k: Counter() for k in ("brand", "category", "ram", "storage")}
-    total = 0
-    for p in index.products.values():
-        if first_failure(p, filters):
-            continue
-        gb = capacity(p["specs"].get("ram"))
-        storage = capacity(p["specs"].get("storage"))
-        values = dict(
-            brand=p.get("brand"),
-            category=p["category"],
-            storage=f"{storage:g}GB" if storage else None,
-            ram=f"{gb:g}GB" if gb else None,
-        )
-        if selected.max_price is not None and p["price"] > selected.max_price:
-            continue
-        if selected.min_rating is not None and (
-            p.get("rating") is None or p["rating"] < selected.min_rating
-        ):
-            continue
-        mismatch = {k for k, v in values.items() if getattr(selected, k) and getattr(selected, k) != v}
-        total += not mismatch
-        for key, value in values.items():
-            if value and (not mismatch or mismatch == {key}):
-                facets[key][value] += 1
+    columns = index.columns
+    keep = columns.mask(filters)
+    if selected.max_price is not None:
+        keep &= ~(columns.numbers["price"] > selected.max_price)
+    if selected.min_rating is not None:
+        keep &= columns.numbers["rating"] >= selected.min_rating
+    facets, mismatch = {}, {}
+    for key in ("brand", "category", "ram", "storage"):
+        codes, labels = columns.facet(key)
+        facets[key] = (codes, labels)
+        wanted = getattr(selected, key)
+        # A selection naming a label nobody has mismatches every product.
+        mismatch[key] = (codes != labels.index(wanted)) if wanted in labels else np.full(len(codes), bool(wanted))
+    total = int((keep & ~np.logical_or.reduce(list(mismatch.values()))).sum())
+    counts = {}
+    for key, (codes, labels) in facets.items():
+        others = np.logical_or.reduce([m for k, m in mismatch.items() if k != key])
+        rows = keep & ~others & (codes >= 0)
+        found, first, number = np.unique(codes[rows], return_index=True, return_counts=True)
+        # Counter.most_common keeps first-seen order among ties.
+        order = sorted(range(len(found)), key=lambda i: (-number[i], first[i]))[:50]
+        counts[key] = {labels[found[i]]: int(number[i]) for i in order}
     out = dict(filters)
     for key in facets:
         if value := getattr(selected, key):
@@ -93,7 +89,7 @@ def refine(index, filters, selected):
         bound(out, "price", "at most", selected.max_price)
     if selected.min_rating is not None:
         bound(out, "rating", "at least", selected.min_rating)
-    return out, {k: dict(v.most_common(50)) for k, v in facets.items()}, total
+    return out, counts, total
 
 
 def translate(text):

@@ -19,10 +19,12 @@ CAPACITY_FIELDS = ("ram", "storage")
 class Columns:
     def __init__(self, ids, products):
         self.ids = ids
+        self.position = {pid: i for i, pid in enumerate(ids)}
         self.size = len(ids)
         self.id_array = np.array(ids, dtype=object)
         rows = [products[pid] for pid in ids]
         self.rows = rows
+        self._facets = {}
         self.numbers = {
             "price": self._numbers(lambda p: p.get("price"), rows),
             "rating": self._numbers(lambda p: p.get("rating"), rows),
@@ -36,6 +38,23 @@ class Columns:
             "category": self._codes(str(p.get("category", "")).casefold() for p in rows),
             "display": self._codes(str(p["specs"].get("display", "")).upper() for p in rows),
         }
+
+    def facet(self, key):
+        """Exact (not case-folded) labels for facet counting: codes per product (-1 = none) and the labels."""
+        if key not in self._facets:
+            def label(row):
+                if key in CAPACITY_FIELDS:
+                    gb = capacity(row["specs"].get(key))
+                    return f"{gb:g}GB" if gb else None
+                return row.get(key) if key == "brand" else row[key]
+            labels, codes = [], {}
+            out = np.empty(self.size, dtype=np.int32)
+            for i, row in enumerate(self.rows):
+                value = label(row)
+                out[i] = -1 if not value else codes.setdefault(value, len(codes))
+            labels = list(codes)
+            self._facets[key] = (out, labels)
+        return self._facets[key]
 
     @staticmethod
     def _numbers(read, rows):
@@ -55,7 +74,7 @@ class Columns:
         codes = np.fromiter((vocabulary.setdefault(v, len(vocabulary)) for v in values), dtype=np.int32)
         return vocabulary, codes
 
-    def _equals(self, field, value):
+    def equals(self, field, value):
         vocabulary, codes = self.text[field]
         return codes == vocabulary[value] if value in vocabulary else np.zeros(self.size, dtype=bool)
 
@@ -68,10 +87,10 @@ class Columns:
         """Boolean array equal to `first_failure(product, filters) is None` for every product."""
         ok = np.ones(self.size, dtype=bool)
         if filters.get("display"):
-            ok &= self._equals("display", filters["display"])
+            ok &= self.equals("display", filters["display"])
         for key in ("brand", "category"):
             if filters.get(key):
-                ok &= self._equals(key, filters[key].casefold())
+                ok &= self.equals(key, filters[key].casefold())
         if filters.get("brands"):
             ok &= self._among("brand", {b.casefold() for b in filters["brands"]})
         if filters.get("excluded_brands"):

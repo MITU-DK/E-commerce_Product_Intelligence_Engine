@@ -3,6 +3,7 @@ import random
 import pytest
 from pydantic import ValidationError
 
+from services.eligibility import Columns
 from services.decisions import Goal, Scenario, decide, from_filters, values
 from services.query_plan import interpret
 from services.ranking import normalize
@@ -25,6 +26,7 @@ def catalog(*rows):
     return SimpleNamespace(
         name="v1",
         products=products,
+        columns=Columns(list(products), products),
         categories={"Laptop": list(products.values())},
         decision_values={k: values(v) for k, v in products.items()},
     )

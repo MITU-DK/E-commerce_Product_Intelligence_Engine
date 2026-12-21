@@ -123,3 +123,48 @@ def test_concurrent_first_requests_build_one_snapshot(monkeypatch):
         t.join()
     assert built == ["v1"] and len({id(r) for r in results}) == 1
     vs.clear_snapshots()
+
+
+def legacy_refine(products, filters, selected):
+    """The per-product implementation that vectorized refine() replaced."""
+    from collections import Counter
+    from services.query_units import capacity
+    facets = {k: Counter() for k in ("brand", "category", "ram", "storage")}
+    total = 0
+    for p in products.values():
+        if first_failure(p, filters):
+            continue
+        gb = capacity(p["specs"].get("ram"))
+        storage = capacity(p["specs"].get("storage"))
+        values = dict(brand=p.get("brand"), category=p["category"],
+                      storage=f"{storage:g}GB" if storage else None, ram=f"{gb:g}GB" if gb else None)
+        if selected.max_price is not None and p["price"] > selected.max_price:
+            continue
+        if selected.min_rating is not None and (p.get("rating") is None or p["rating"] < selected.min_rating):
+            continue
+        mismatch = {k for k, v in values.items() if getattr(selected, k) and getattr(selected, k) != v}
+        total += not mismatch
+        for key, value in values.items():
+            if value and (not mismatch or mismatch == {key}):
+                facets[key][value] += 1
+    return {k: dict(v.most_common(50)) for k, v in facets.items()}, total
+
+
+@pytest.mark.parametrize("seed", range(6))
+def test_vectorized_refine_matches_legacy(seed):
+    from types import SimpleNamespace
+    from services.discovery import Selection, refine
+    products = {pid: row for pid, row in catalog(500, seed).items()
+                if isinstance(row["price"], (int, float)) and math.isfinite(row["price"])}
+    index = SimpleNamespace(products=products, columns=Columns(list(products), products))
+    rng = random.Random(seed)
+    for _ in range(80):
+        filters = random_filters(rng)
+        selection = Selection(
+            brand=rng.choice([None, "HP", "Dell", "hp", "Nope"]), category=rng.choice([None, "laptop", "phone"]),
+            ram=rng.choice([None, "16GB", "8GB", "1024GB", "7GB"]), storage=rng.choice([None, "8GB", "1024GB"]),
+            min_rating=rng.choice([None, 4.0]), max_price=rng.choice([None, 55000, 90000]))
+        _, facets, total = refine(index, filters, selection)
+        want_facets, want_total = legacy_refine(products, filters, selection)
+        assert (facets, total) == (want_facets, want_total), (filters, selection)
+        assert [list(v) for v in facets.values()] == [list(v) for v in want_facets.values()]

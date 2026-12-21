@@ -11,6 +11,7 @@ import sys
 from time import perf_counter
 from types import SimpleNamespace
 
+from services.eligibility import Columns
 from services.decisions import Scenario, Goal, decide, values
 from services.ranking import normalize
 
@@ -39,6 +40,7 @@ def evaluate(path):
         categories[row["category"]].append(row)
     index = SimpleNamespace(
         products=products,
+        columns=Columns(list(products), products),
         categories=categories,
         name="offline",
         decision_values={pid: values(p) for pid, p in products.items()},

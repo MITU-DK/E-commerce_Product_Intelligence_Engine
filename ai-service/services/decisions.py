@@ -8,7 +8,6 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from services.query_units import capacity, measurement
-from services.ranking import first_failure
 
 FIELDS = ("price", "ram", "storage", "weight", "display", "rating", "battery", "performance", "runtime")
 PANELS = ("OLED", "IPS", "AMOLED", "LCD", "TN", "VA")
@@ -226,13 +225,15 @@ def decide(index, scenario):
     blocked = Counter()
     unknown = Counter()
     exact = 0
+    allowed = index.columns.mask(scenario.fixed)
+    position = index.columns.position
     for category, rows in index.categories.items():
         if category.casefold() != scenario.category.casefold():
             continue
         for p in rows:
-            if first_failure(p, scenario.fixed):
-                continue
             pid = p["product_id"]
+            if not allowed[position[pid]]:
+                continue
             v = index.decision_values[pid]
             scoped.append(v)
             failures = {k for k, g in goals.items() if not passes(g, v[k])}

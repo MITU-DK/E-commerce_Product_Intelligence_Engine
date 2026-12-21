@@ -1,6 +1,4 @@
 """Content-based alternatives pinned to the same search snapshot."""
-from services.ranking import matches
-
 
 def prefer(products, ids, seed, scores, preference):
     """Personal preferences break close similarity ties after all hard constraints."""
@@ -24,9 +22,11 @@ def recommend(index, seed_id, filters, cheaper, limit, preference="similarity"):
     category = seed.get("category", "").casefold()
     if category in ("", "uncategorized", "unknown"):
         return []
-    eligible = {pid for pid, row in index.products.items()
-                if pid not in excluded and row.get("category", "").casefold() == category
-                and (not cheaper or row["price"] < seed["price"]) and matches(row, filters)}
+    columns = index.columns
+    mask = columns.mask(filters) & columns.equals("category", category)
+    if cheaper:
+        mask &= columns.numbers["price"] < seed["price"]
+    eligible = columns.ids_where(mask) - excluded
     if not eligible:
         return []
     layer = next(name for name, ids in index.layers.items() if seed_id in ids)
