@@ -10,10 +10,13 @@ from routers import catalog, compare, decisions, health, ingest, jobs, recommend
 def warm():
     """Pay model and snapshot load costs before the first shopper does. Never blocks or fails startup."""
     from services.catalog import qdrant_store as store
-    from services.search import snapshot
+    from services.search import learned, snapshot
     try:
         store.encoder().encode(["warm up"], show_progress_bar=False)
-        if os.getenv("SEARCH_RERANK", "0") in ("auto", "1"):
+        mode = os.getenv("SEARCH_RERANK", "0")
+        if mode in ("auto", "1", "learned"):
+            learned.load(learned.artifact())
+        if mode in ("auto", "1"):
             store.reranker().predict([("warm up", "warm up")])
         snapshot.active_snapshot()
     except LookupError:

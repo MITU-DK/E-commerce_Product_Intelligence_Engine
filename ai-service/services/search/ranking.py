@@ -177,14 +177,19 @@ class BM25:
     def rank(self, query, eligible, limit):
         return list(self.ranked_scores(query, eligible, limit))
 
-    def ranked_scores(self, query, eligible, limit, mask=None):
-        if mask is None:
-            mask = self.mask(eligible)
+    def scores(self, query):
+        """The score of every document, in `ids` order."""
         scores = np.zeros(self.size)
         for token in sorted(set(words(query))):
             posting = self.postings.get(token)
             if posting is not None:
                 scores[posting[0]] += posting[1]
+        return scores
+
+    def ranked_scores(self, query, eligible, limit, mask=None):
+        if mask is None:
+            mask = self.mask(eligible)
+        scores = self.scores(query)
         found = np.flatnonzero((scores > 0) & mask)
         if limit <= 0 or not len(found):
             return {}

@@ -1,101 +1,103 @@
-"""Optional deterministic reranking policy with a soft admission budget."""
+"""Two-stage ranking with a time budget: LambdaMART orders every candidate, a cross-encoder refines the top."""
 import logging
-import re
+from threading import Lock
 from time import perf_counter
 
-from services.search.ranking import words
+import numpy as np
+
 from services.search import learned
+from services.search.ranking import words
+
+# Tuned on ESCI training queries. Deeper reranking still gains a little, at about 5 ms per product.
+DEPTH = 20
+CROSS_ENCODER_WEIGHT = 4
+
+
+class RerankCost:
+    """Running estimate of the cross-encoder's time per product. It rises under load, so depth shrinks."""
+
+    def __init__(self, milliseconds=8.0):
+        self.milliseconds = milliseconds
+        self.lock = Lock()
+
+    def observe(self, elapsed_ms, products):
+        with self.lock:
+            self.milliseconds += .2 * (elapsed_ms / products - self.milliseconds)
+
+    def affordable(self, remaining_ms):
+        return max(0, int(remaining_ms // self.milliseconds))
+
+    def relax(self):
+        """Forget a slow spell gradually. Without this, a skipped rerank would never be tried again."""
+        with self.lock:
+            self.milliseconds *= .9
+
+
+COST = RerankCost()
+
+
+def standardize(values):
+    values = np.asarray(values, dtype=float)
+    return (values - values.mean()) / (values.std() or 1)
 
 
 class RankingPolicy:
-    def __init__(self, mode, started, budget_ms, loader):
+    """Modes: "0" keeps hybrid order, "learned" stops after LambdaMART, "auto" adds the cross-encoder when
+    the budget allows and "1" always adds it."""
+
+    def __init__(self, mode, started, budget_ms, loader, cost=COST):
         self.mode = mode
         self.started = started
         self.budget_ms = budget_ms
         self.loader = loader
+        self.cost = cost
         self.method = "hybrid"
         self.reason = "no_candidates"
-        self.degraded = False
+        self.degraded = False  # A degraded answer is served but never cached.
 
-    def apply(self, query, order, scores, index, top_k):
-        if self.mode == 'learned' and order:
-            try:
-                result = learned.rank(query, order, index.products)
-                self.method, self.reason = 'learned', 'lambdamart'
-                return result
-            except Exception:
-                self.degraded = True
-                self.reason = 'rank_model_unavailable'
-                return order, scores
-        ranked, values = self.rank(query, order, scores, index, top_k)
-        if self.mode == "auto" and self.reason != "exact_title" and len(ranked) > 1:
-            # Keep candidates matching explicit model terms ahead of weaker title matches.
-            terms = set(words(query)) - {"for", "the", "and", "with", "under", "above", "or", "a", "in"}
-            support = {pid: len(terms.intersection(words(index.products[pid]["name"]))) for pid in ranked}
-            best = max(support.values())
-            if best:
-                anchored = [pid for pid in ranked if support[pid] == best]
-                ranked = anchored + [pid for pid in ranked if support[pid] != best]
-            ranked = diversify(ranked, index.products, top_k, support)
-        return ranked, values
-
-    def rank(self, query, order, scores, index, top_k):
+    def apply(self, query, order, scores, index, top_k, signals=None):
+        if not order:
+            return order, scores
         if self.mode == "0":
             self.reason = "disabled"
             return order, scores
-        pool = order
-        if self.mode == "auto":
-            tokens = words(query)
-            exact = [pid for pid in order if words(index.products[pid]["name"]) == tokens]
-            if exact:
-                self.reason = "exact_title"
-                return exact + [pid for pid in order if pid not in exact], scores
-            if len(order) < 2:
-                self.reason = "single_candidate"
-                return order, scores
-            if not re.search(r"\b(for|preferably|prefer|ideally|quiet|lightweight|comfortable|gaming|portable|long)\b", query, re.I):
-                self.reason = "structured_or_lookup"
-                return order, scores
-            # Soft estimate from local CPU profiling. Cold model loads can exceed this.
-            remaining = self.budget_ms - (perf_counter() - self.started) * 1000
-            capacity = int(remaining // 40)
-            if capacity < min(len(order), top_k):
-                self.reason = "budget_spent"
-                return order, scores
-            pool = order[:capacity]
         try:
-            ranked, values = index.rescore(query, pool, top_k, self.loader())
+            order, scores = learned.rank(query, order, index.products, signals(order))
+        except Exception as exc:
+            logging.warning("Ranking model unavailable (%s)", type(exc).__name__)
+            self.degraded, self.reason = True, "rank_model_unavailable"
+            return order, scores
+        self.method, self.reason = "learned", "lambdamart"
+        if self.mode == "learned" or len(order) < 2:
+            return order, scores
+        tokens = words(query)
+        exact = [pid for pid in order if words(index.products[pid]["name"]) == tokens]
+        if exact:
+            self.reason = "exact_title"
+            return exact + [pid for pid in order if pid not in exact], scores
+        return self.refine(query, order, scores, index, top_k)
+
+    def refine(self, query, order, scores, index, top_k):
+        depth = wanted = min(len(order), max(DEPTH, top_k))
+        if self.mode == "auto":
+            depth = min(wanted, self.cost.affordable(self.budget_ms - (perf_counter() - self.started) * 1000))
+            if depth < min(wanted, top_k):
+                # Refining part of the visible page would mix two orders.
+                self.cost.relax()
+                self.degraded, self.reason = True, "budget_spent"
+                return order, scores
+        head = order[:depth]
+        try:
+            began = perf_counter()
+            judged = index.judge(query, head, self.loader())
+            self.cost.observe((perf_counter() - began) * 1000, depth)
         except Exception as exc:
             logging.warning("Reranker unavailable (%s)", type(exc).__name__)
-            self.degraded = True
-            self.reason = "reranker_unavailable"
+            self.degraded, self.reason = True, "reranker_unavailable"
             return order, scores
+        combined = standardize([scores[pid] for pid in head]) + CROSS_ENCODER_WEIGHT * standardize(judged)
+        final = scores | dict(zip(head, map(float, combined), strict=True))
         self.method = "reranked"
-        self.reason = "intent" if self.mode == "auto" else "enabled"
-        return ranked, values
-
-
-def diversify(order, products, limit, support=None):
-    """Keep the first hit and favor new brands/families within a narrow rank window."""
-    pending = list(order)
-    chosen, brands, families = [], {}, {}
-    while pending and len(chosen) < limit:
-        def signature(pid):
-            item = products[pid]
-            brand = item.get("brand", "").casefold()
-            family = tuple(t for t in words(item["name"]) if t != brand)[:1]
-            return brand, (brand, family)
-
-        def penalty(position):
-            brand, family = signature(pending[position])
-            if support and support[pending[position]] < support[pending[0]]:
-                return float("inf")
-            return position + 1.25 * brands.get(brand, 0) + 2 * families.get(family, 0)
-
-        best = min(range(min(4, len(pending))), key=penalty)
-        pid = pending.pop(best)
-        brand, family = signature(pid)
-        brands[brand] = brands.get(brand, 0) + 1
-        families[family] = families.get(family, 0) + 1
-        chosen.append(pid)
-    return chosen + pending
+        # A shallower pass is still cached. Repeating it under load would only add to the load.
+        self.reason = "refined" if depth == wanted else "refined_partly"
+        return sorted(head, key=lambda pid: -final[pid]) + order[depth:], final

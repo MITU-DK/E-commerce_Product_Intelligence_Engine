@@ -1,5 +1,4 @@
 from types import SimpleNamespace
-import json
 import pytest
 
 from services.search.eligibility import Columns
@@ -80,30 +79,12 @@ def test_review_evidence_and_invalid_photo():
         decode(b"no pixels")
 
 
-def test_learned_pipeline_rejects_leakage_and_ungraded_rows(tmp_path, monkeypatch):
-    from tools.train_ranker import train
+def test_learned_ranker_sees_retrieval_scores():
     from services.search import learned
-    from tools.judgments import export_pool
 
-    ids = ["a", "b", "c", "d"]
-    index = SimpleNamespace(
-        products={pid: dict(name=pid + " laptop", price=i + 1) for i, pid in enumerate(ids)},
-        docs=dict.fromkeys(ids, "laptop"),
-        name="fixture",
-    )
-    for folder, queries in [("train", ["a laptop", "b laptop", "c laptop"]), ("test", ["d laptop"])]:
-        export_pool(tmp_path / folder, index, {q: {"keyword": ids} for q in queries})
-    args = (tmp_path / "train", tmp_path / "test", tmp_path / "model.txt")
-    with pytest.raises(ValueError, match="grade"):
-        train(*args)
-    for path in tmp_path.glob("*/ratings.json"):
-        data = json.loads(path.read_text())
-        for case in data["data"]:
-            for p in case["candidates"]:
-                p["grade"] = 3 if p["name"] == case["query"] else 0
-        path.write_text(json.dumps(data))
-    with pytest.raises(ValueError, match="overlap"):
-        train(args[0], args[0], args[-1])
-    assert train(*args)["validation_groups"] == 1
-    monkeypatch.setenv("RANK_MODEL", str(args[-1]))
-    assert sorted(learned.rank("d laptop", ids, index.products)[0]) == ids
+    products = {pid: {"name": "Dell laptop", "brand": "Dell"} for pid in "ab"}
+    # Identical titles: only the retrieval scores can separate them.
+    order, values = learned.rank("dell laptop", ["a", "b"], products, {"a": (2.0, 0.2), "b": (9.0, 0.8)})
+    assert order == ["b", "a"] and values["b"] > values["a"]
+    rows = learned.matrix("dell laptop", [products["a"]], [(2.0, 0.2)])
+    assert len(rows[0]) == learned.load(learned.artifact()).num_feature()

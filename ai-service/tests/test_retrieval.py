@@ -11,6 +11,7 @@ from services.infra import search_metrics
 from services.search import snapshot as snapshots
 from services.search.query_plan import constraints
 from services.search.ranking import BM25, fuse, matches, normalize, point_id
+from services.search.ranking_policy import RankingPolicy
 from main import app
 
 PRODUCT = dict(id="a", name="HP Pavilion", category="Laptop", brand="HP", price=50000,
@@ -456,3 +457,24 @@ def test_decision_snapshot_guard_and_exact_panel(db, monkeypatch):
     answer = client.post("/decisions", json=dict(request, version=index.name)).json()
     assert answer["exact"] == 1 and answer["version"] == index.name
     assert answer["options"][0]["product"]["specs"]["display"] == "OLED"
+
+
+def test_signals_cover_candidates_from_every_layer(db):
+    class Axis:
+        def encode(self, texts, **kwargs):
+            return np.array([[1.0, float("Two" in text), *([0.] * 382)] for text in texts])
+
+    rows = [dict(PRODUCT, id=str(i), name=f"HP {word}") for i, word in enumerate(["One", "Two", "Three"])]
+    catalog_index.publish(db, rows, Axis())
+    report = catalog_index.publish(db, [dict(rows[0], price=1), *rows[1:]], Axis())
+    assert report["mode"] == "delta"
+    index = snapshots.Snapshot(db, report["collection"])
+    order = [normalize(row)["product_id"] for row in rows]
+    vector = Axis().encode(["HP"])[0].tolist()
+    # A score the vector search already returned is reused. The rest are read from both layers.
+    signals = index.signals("two", vector, order, {order[2]: 0.5})
+    assert [round(signals[pid][1], 3) for pid in order] == [1.0, 0.707, 0.5]
+    assert signals[order[1]][0] > 0 == signals[order[0]][0]
+    policy = RankingPolicy("learned", 0, 0, None)
+    hits = index.retrieve("two", {}, 3, model=Axis(), policy=policy)
+    assert policy.reason == "lambdamart" and len(hits) == 3

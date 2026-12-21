@@ -72,7 +72,7 @@ def _is_valid_entry(cached):
 
 def _retrieve(index, query, plan, filters, top_k, mode, budget, started):
     """Return (entry, cache_hit). Degraded or budget-limited answers are never cached."""
-    key = "search:v6:" + digest([index.name, query, filters, top_k, mode, budget, learned.artifact()])
+    key = "search:v7:" + digest([index.name, query, filters, top_k, mode, budget, learned.artifact()])
     cached = search_metrics.read(key)
     if _is_valid_entry(cached):
         return cached, True
@@ -84,7 +84,7 @@ def _retrieve(index, query, plan, filters, top_k, mode, budget, started):
         results = index.retrieve(plan["retrieval_query"], filters, top_k, strategy="keyword", policy=fallback)
         policy.method, policy.reason, policy.degraded = "keyword", "vectors_unavailable", True
     entry = {"results": results, "ranking": policy.method, "reason": policy.reason}
-    if not policy.degraded and policy.reason != "budget_spent":
+    if not policy.degraded:
         search_metrics.save(key, entry)
     return entry, False
 
@@ -139,12 +139,8 @@ def run_debug(request):
         model = reranker() if request.rerank and not request.lambdamart else None
         if model is not None:
             trace.mark("Model lookup")
-        index.retrieve(plan["retrieval_query"], filters, request.top_k, cross_encoder=model, trace=trace)
-        if request.lambdamart and trace.ranks["hybrid"]:
-            pool = [row["id"] for row in trace.ranks["hybrid"]]
-            ids, values = learned.rank(plan["retrieval_query"], pool, index.products)
-            trace.mark("LambdaMART")
-            trace.record("reranked", ids, values, index.products)
+        index.retrieve(plan["retrieval_query"], filters, request.top_k, cross_encoder=model, trace=trace,
+                       learned=learned if request.lambdamart else None)
     except Exception as exc:
         raise SearchFailure(503, "Check the catalog connection and local search models.") from exc
     return {"query": query, **plan, "version": index.name, "size": len(index.products),

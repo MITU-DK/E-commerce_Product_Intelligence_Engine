@@ -1,32 +1,64 @@
 from time import perf_counter
 
-from services.search.ranking_policy import RankingPolicy
+import pytest
+
+from services.search.ranking_policy import RankingPolicy, RerankCost
 from services.search.snapshot import Snapshot
 
 
 class Model:
     def predict(self, pairs):
-        return [0.2, 0.9]
+        return [float("B" in text) for _, text in pairs]
+
+
+def fixture(count=2):
+    index = Snapshot.__new__(Snapshot)
+    index.products = {i: {"name": f"Laptop {chr(64 + i)}"} for i in range(1, count + 1)}
+    index.docs = {i: row["name"] for i, row in index.products.items()}
+    return index
+
+
+def signals(order):
+    return {pid: (1.0, 0.5) for pid in order}
+
+
+@pytest.fixture(autouse=True)
+def first_stage(monkeypatch):
+    """A first stage that keeps the given order, so tests see only what the policy changes."""
+    def rank(query, order, products, signals):
+        return list(order), {pid: float(-place) for place, pid in enumerate(order) if signals[pid]}
+    monkeypatch.setattr("services.search.learned.rank", rank)
 
 
 def test_policy_and_failure_fallback():
-    index = Snapshot.__new__(Snapshot)
-    index.products = {1: {"name": "Laptop A"}, 2: {"name": "Laptop B"}}
-    index.docs = {1: "A", 2: "B"}
-    def run(query, budget=1000, loader=Model):
-        policy = RankingPolicy("auto", perf_counter(), budget, loader)
-        order, _ = policy.apply(query, [1, 2], {1: 1, 2: .5}, index, 2)
-        return policy.reason, order
-    assert run("Laptop B") == ("exact_title", [2, 1])
-    assert run("Laptop for school") == ("intent", [2, 1])
-    assert run("Laptop for school", 0) == ("budget_spent", [1, 2])
-    assert run("Laptop under 50k") == ("structured_or_lookup", [1, 2])
-    assert run("Laptop for school", loader=lambda: None) == ("reranker_unavailable", [1, 2])
+    index = fixture()
+
+    def run(query, mode="auto", budget=1000, loader=Model, signals=signals):
+        policy = RankingPolicy(mode, perf_counter(), budget, loader, RerankCost())
+        order, scores = policy.apply(query, [1, 2], {1: 1, 2: .5}, index, 2, signals)
+        assert set(scores) >= set(order)
+        return policy.method, policy.reason, order, policy.degraded
+    assert run("cheap laptops") == ("reranked", "refined", [2, 1], False)
+    assert run("Laptop A") == ("learned", "exact_title", [1, 2], False)
+    assert run("cheap laptops", "learned") == ("learned", "lambdamart", [1, 2], False)
+    assert run("cheap laptops", "0") == ("hybrid", "disabled", [1, 2], False)
+    # A spent budget keeps the first-stage order, unless reranking is forced.
+    assert run("cheap laptops", budget=0) == ("learned", "budget_spent", [1, 2], True)
+    assert run("cheap laptops", "1", budget=0)[1] == "refined"
+    assert run("cheap laptops", loader=lambda: None) == ("learned", "reranker_unavailable", [1, 2], True)
+    assert run("cheap laptops", signals=None) == ("hybrid", "rank_model_unavailable", [1, 2], True)
 
 
-def test_diversification_preserves_leader_and_candidate_set():
-    from services.search.ranking_policy import diversify
-    rows = {i: {"brand": "HP", "name": "HP Pavilion " + str(i)} for i in range(5)}
-    rows[3] = {"brand": "Dell", "name": "Dell XPS"}
-    order = diversify(list(rows), rows, 3)
-    assert order[:2] == [0, 3] and sorted(order) == list(rows)
+def test_rerank_depth_follows_measured_cost():
+    index = fixture(26)
+    cost = RerankCost(10)
+    policy = RankingPolicy("auto", perf_counter(), 105, Model, cost)
+    order, _ = policy.apply("cheap laptops", list(range(1, 27)), dict.fromkeys(range(1, 27), 0), index, 5, signals)
+    assert policy.reason == "refined_partly" and not policy.degraded and order[0] == 2
+    assert sorted(order) == list(range(1, 27))
+    assert cost.milliseconds < 10  # The stub is fast, so the next query may go deeper.
+    cost.milliseconds = 1000
+    for _ in range(60):
+        RankingPolicy("auto", perf_counter(), 100, Model, cost).apply(
+            "cheap laptops", [1, 2], {1: 1, 2: 1}, index, 2, signals)
+    assert cost.milliseconds < 50  # A slow spell is forgotten instead of disabling reranking for good.

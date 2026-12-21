@@ -85,16 +85,31 @@ class Snapshot:
         return self.db.query_points(layer, query=vector, query_filter=gate, limit=limit,
                                     with_payload=False).points
 
+    def signals(self, query, vector, order, known):
+        """BM25 score and cosine similarity of every candidate, including those only one retriever returned."""
+        lexical = self.lexical.scores(query)
+        cosine = dict(known)
+        for layer, ids in self.layers.items():
+            missing = [pid for pid in order if pid in ids and pid not in cosine]
+            if missing:
+                gate = m.Filter(must=[m.HasIdCondition(has_id=missing)])
+                cosine.update((r.id, r.score) for r in self.db.query_points(
+                    layer, query=vector, query_filter=gate, limit=len(missing), with_payload=False).points)
+        return {pid: (float(lexical[self.lexical.index[pid]]), cosine[pid]) for pid in order}
+
+    def judge(self, query, candidates, model):
+        values = [float(value) for value in model.predict([(query, self.docs[pid]) for pid in candidates])]
+        if len(values) != len(candidates) or not all(map(math.isfinite, values)):
+            raise ValueError("Reranker returned unusable scores")
+        return values
+
     def rescore(self, query, order, top_k, model):
         candidates = order[:max(15, top_k)]
-        values = model.predict([(query, self.docs[pid]) for pid in candidates])
-        scores = dict(zip(candidates, map(float, values), strict=True))
-        if not all(math.isfinite(value) for value in scores.values()):
-            raise ValueError("Reranker returned a non-finite score")
+        scores = dict(zip(candidates, self.judge(query, candidates, model), strict=True))
         return sorted(candidates, key=lambda pid: -scores[pid]), scores
 
     def retrieve(self, query, filters, top_k, strategy="hybrid", model=None, cross_encoder=None,
-                 trace=None, policy=None):
+                 trace=None, policy=None, learned=None):
         mask = None
         if trace:
             eligible = set()
@@ -118,7 +133,7 @@ class Snapshot:
         if trace:
             trace.mark("BM25")
             trace.record("keyword", lexical, keyword, self.products)
-        dense = []
+        dense, signals = [], None
         if strategy != "keyword":
             try:
                 vector = (model or store.encoder()).encode([query], show_progress_bar=False)[0].tolist()
@@ -128,6 +143,9 @@ class Snapshot:
             except Exception as exc:
                 raise DenseUnavailable("Vector retrieval failed") from exc
             dense = [pid for _, pid in candidates[:limit]]
+
+            def signals(order):
+                return self.signals(query, vector, order, {pid: score for score, pid in candidates})
             if trace:
                 trace.mark("Vector search")
                 trace.record("dense", dense, {pid: score for score, pid in candidates[:limit]}, self.products)
@@ -137,7 +155,12 @@ class Snapshot:
             trace.record("hybrid", order, scores, self.products)
         if policy is not None:
             order = self.entities.collapse(order)
-            order, scores = policy.apply(query, order, scores, self, top_k)
+            order, scores = policy.apply(query, order, scores, self, top_k, signals)
+        elif learned is not None and order and signals:
+            order, scores = learned.rank(query, order, self.products, signals(order))
+            if trace:
+                trace.mark("LambdaMART")
+                trace.record("reranked", order, scores, self.products)
         elif cross_encoder is not None and order:
             order, scores = self.rescore(query, order, top_k, cross_encoder)
             if trace:
