@@ -43,9 +43,9 @@ def _active_index():
         raise SearchFailure(503, "Cannot verify the active catalog. Retry shortly.") from exc
 
 
-def _plan(query, hints=None):
+def _plan(query, index, hints=None):
     try:
-        return interpret(translate(query), hints)
+        return interpret(translate(query), hints, index.lexical.frequency)
     except ValueError as exc:
         raise SearchFailure(422, str(exc)) from exc
 
@@ -72,7 +72,7 @@ def _is_valid_entry(cached):
 
 def _retrieve(index, query, plan, filters, top_k, mode, budget, started):
     """Return (entry, cache_hit). Degraded or budget-limited answers are never cached."""
-    key = "search:v5:" + digest([index.name, query, filters, top_k, mode, budget, learned.artifact()])
+    key = "search:v6:" + digest([index.name, query, filters, top_k, mode, budget, learned.artifact()])
     cached = search_metrics.read(key)
     if _is_valid_entry(cached):
         return cached, True
@@ -109,7 +109,7 @@ def _attach_explanations(query, results):
 def run_search(request, started):
     query = _clean(request.query)
     index = _active_index()
-    plan = _plan(query, parse_query_with_llm(query))
+    plan = _plan(query, index, parse_query_with_llm(query))
     filters, facets, total = plan["filters"], {}, None
     if request.selection is not None:
         filters, facets, total = refine(index, filters, request.selection)
@@ -130,12 +130,12 @@ def run_debug(request):
     """Run uncached with deterministic parsing and no customer analytics."""
     query = _clean(request.query)
     trace = SearchTrace()
-    plan = _plan(query)
+    index = _active_index()
+    trace.mark("Catalog lookup")
+    plan = _plan(query, index)
     filters = plan["filters"]
     trace.mark("Parsing")
     try:
-        index = active_snapshot()
-        trace.mark("Catalog lookup")
         model = reranker() if request.rerank and not request.lambdamart else None
         if model is not None:
             trace.mark("Model lookup")
@@ -145,8 +145,6 @@ def run_debug(request):
             ids, values = learned.rank(plan["retrieval_query"], pool, index.products)
             trace.mark("LambdaMART")
             trace.record("reranked", ids, values, index.products)
-    except LookupError as exc:
-        raise SearchFailure(409, str(exc)) from exc
     except Exception as exc:
         raise SearchFailure(503, "Check the catalog connection and local search models.") from exc
     return {"query": query, **plan, "version": index.name, "size": len(index.products),

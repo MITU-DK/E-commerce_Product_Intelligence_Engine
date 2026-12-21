@@ -63,3 +63,32 @@ def test_range_units_are_not_price_or_exact_capacity():
     assert constraints("16GB RAM and 512GB SSD") == {"ram": "16GB", "storage": "512GB"}
     with pytest.raises(ValueError):
         constraints("32GB to 8GB RAM")
+
+
+@pytest.mark.parametrize("query, expected", [
+    ("1 1/2 hp pool pump", {}), ("7.5 hp vfd", {}), ("hp laptop", {"brand": "HP", "category": "laptop"}),
+    ("laptop under 500 hp", {"brand": "HP", "category": "laptop", "max_price": 500, "max_price_exclusive": True}),
+    ("nike air max 90", {}), ("phone max 20000", {"category": "phone", "max_price": 20000}),
+    ("budget max 500", {"max_price": 500}),
+    ("20 lb aquarium sand", {}), ("laptop 2 kg", {"category": "laptop", "max_weight": 2000}),
+])
+def test_other_departments_do_not_look_like_electronics_filters(query, expected):
+    assert constraints(query) == expected
+
+
+@pytest.mark.parametrize("query", ["samsung galaxy phone case", "charger for hp laptop", "micro sd card 32gb",
+                                   "4tb external hard drive ps4", "apple watch band"])
+def test_accessories_do_not_inherit_device_filters(query):
+    assert constraints(query) == {}
+
+
+def test_accessories_keep_price_limits_and_bundles_stay_devices():
+    assert constraints("iphone case under 500") == {"max_price": 500, "max_price_exclusive": True}
+    assert constraints("dell laptop with charger") == {"brand": "Dell", "category": "laptop"}
+
+
+def test_spelling_leaves_established_catalog_words_alone():
+    counts = {"sneakers": 40, "speakers": 900, "speakrs": 2}
+    plan = interpret("sneakers", frequency=lambda word: counts.get(word, 0))
+    assert plan["corrections"] == {} and plan["retrieval_query"] == "sneakers"
+    assert interpret("speakrs", frequency=lambda word: counts.get(word, 0))["corrections"] == {"speakrs": "speakers"}

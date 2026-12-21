@@ -1,14 +1,16 @@
 """Catalog-aware completions and structured refinements."""
 
 from bisect import bisect_left
-from functools import cached_property
+from collections import defaultdict
 import re
 
 import numpy as np
 from pydantic import BaseModel, Field
-from rapidfuzz import process, fuzz
+from rapidfuzz import process
+from rapidfuzz.distance import OSA
 
 from services.search.query_plan import bound
+from services.search.ranking import TOKEN
 
 
 class Selection(BaseModel):
@@ -21,40 +23,83 @@ class Selection(BaseModel):
 
 
 class Suggestions:
+    """Completions from a word index, so a keystroke reads a few posting lists instead of every title.
+
+    Titles starting with the typed text come first. Then titles containing the most typed words, where the
+    last word may be unfinished and a word the catalog lacks may be misspelled. Shorter titles win ties.
+    """
+
+    LIMIT = 6
+
     def __init__(self, products):
-        self.products = products
-
-    @cached_property
-    def terms(self):
-        return sorted(
-            {
-                name.strip()[:120]
-                for p in self.products.values()
-                for name in (p["name"], p.get("brand"), p.get("category"))
-                if name
-            },
-            key=lambda s: (s.lower(), s),
-        )
-
-    @cached_property
-    def keys(self):
-        return [x.lower() for x in self.terms]
+        spellings = {}
+        for product in products.values():
+            for text in (product["name"], product.get("brand"), product.get("category")):
+                if text:
+                    text = text.strip()[:120]
+                    key = text.lower()
+                    # One spelling per completion, whichever the catalog order.
+                    spellings[key] = min(text, spellings.get(key, text))
+        self.keys = sorted(spellings)
+        self.terms = [spellings[key] for key in self.keys]
+        self.sizes = np.array([len(key) for key in self.keys], dtype=np.int32)
+        postings = defaultdict(list)
+        for i, key in enumerate(self.keys):
+            for word in set(TOKEN.findall(key)):
+                postings[word].append(i)
+        self.words = sorted(postings)
+        self.postings = [np.array(postings[word], dtype=np.int32) for word in self.words]
+        self.shapes = defaultdict(list)
+        for i, word in enumerate(self.words):
+            self.shapes[word[0], len(word)].append(i)
 
     def complete(self, text):
         text = text.strip().lower()
         if not text:
             return []
         start = bisect_left(self.keys, text)
-        hits = [i for i in range(start, min(start + 6, len(self.keys))) if self.keys[i].startswith(text)]
-        if len(hits) < 6 and len(text) >= 2:
-            hits += [
-                i
-                for _, _, i in process.extract(
-                    text, self.keys, scorer=fuzz.WRatio, score_cutoff=70, limit=6
-                )
-                if i not in hits
-            ]
-        return [self.terms[i] for i in hits[:6]]
+        hits = [i for i in range(start, min(start + self.LIMIT, len(self.keys))) if self.keys[i].startswith(text)]
+        if len(hits) < self.LIMIT and len(text) >= 2:
+            hits += [i for i in self.containing(TOKEN.findall(text)) if i not in hits]
+        return [self.terms[i] for i in hits[: self.LIMIT]]
+
+    def containing(self, typed):
+        """Titles holding the most typed words, shortest first."""
+        matched = np.zeros(len(self.keys), dtype=np.int32)
+        for position, word in enumerate(typed):
+            choices = self.spelled(word) if position < len(typed) - 1 else []
+            choices = choices or self.starting(word) or self.similar(word)
+            if choices:
+                found = np.zeros(len(self.keys), dtype=bool)
+                found[np.concatenate([self.postings[i] for i in choices])] = True
+                matched += found
+        most = matched.max(initial=0)
+        if not most:
+            return []
+        rows = np.flatnonzero(matched == most)
+        # Prefix hits may repeat here, so keep enough rows to replace them.
+        keep = 2 * self.LIMIT
+        return rows[np.argsort(self.sizes[rows], kind="stable")[:keep]].tolist()
+
+    def spelled(self, word):
+        i = bisect_left(self.words, word)
+        return [i] if i < len(self.words) and self.words[i] == word else []
+
+    def starting(self, prefix):
+        first = bisect_left(self.words, prefix)
+        return range(first, bisect_left(self.words, prefix + "\U0010ffff", first))
+
+    def similar(self, word):
+        """The closest catalog words sharing the first letter, within one typo or two for long words."""
+        if len(word) < 4:
+            return []
+        typos = 1 if len(word) < 8 else 2
+        near = [i for size in range(len(word) - typos, len(word) + typos + 1)
+                for i in self.shapes.get((word[0], size), ())]
+        found = process.extract(word, [self.words[i] for i in near], scorer=OSA.distance,
+                                score_cutoff=typos, limit=None)
+        closest = min((distance for _, distance, _ in found), default=0)
+        return [near[position] for _, distance, position in found if distance == closest]
 
 
 def refine(index, filters, selected):

@@ -165,6 +165,10 @@ class BM25:
             docs, _ = self.postings[token]
             self.postings[token] = (docs, np.full(len(docs), float(weight)))
 
+    def frequency(self, token):
+        """How many documents contain the word."""
+        return len(self.postings[token][0]) if token in self.postings else 0
+
     def mask(self, eligible):
         mask = np.zeros(self.size, dtype=bool)
         mask[[self.index[pid] for pid in eligible if pid in self.index]] = True

@@ -47,6 +47,31 @@ def test_autocomplete_and_language():
         )
 
 
+def suggest(*names):
+    return Suggestions({i: {"name": name} for i, name in enumerate(names)})
+
+
+def test_autocomplete_matches_words_anywhere_and_ranks_full_matches_first():
+    terms = suggest("Logitech Wireless Mouse", "Wireless Keyboard", "Mouse Pad", "Women Shoes", "Forthery Women")
+    assert terms.complete("wireless mou") == ["Logitech Wireless Mouse"]
+    assert terms.complete("mouse")[0] == "Mouse Pad"  # A title starting with the text beats a mid-title match.
+    # A finished word is not treated as a prefix, so "for" does not mean "Forthery".
+    assert suggest("Shoes for Women", "Forthery Women").complete("for women") == ["Shoes for Women"]
+
+
+def test_autocomplete_corrects_typos_and_folds_case():
+    terms = suggest("Samsung Galaxy S7", "SAMSUNG GALAXY S7", "Apple iPhone Case")
+    assert terms.complete("samsung galxy") == ["SAMSUNG GALAXY S7"]
+    assert terms.complete("iphnoe") == ["Apple iPhone Case"]
+    assert terms.complete("zzzz") == [] and terms.complete("--") == [] and terms.complete("ip") == ["Apple iPhone Case"]
+    assert Suggestions({}).complete("laptop") == []
+
+
+def test_autocomplete_returns_six_distinct_titles():
+    found = suggest(*(f"Laptop {i}" for i in range(4)), *(f"Dell Laptop {i}" for i in range(9))).complete("laptop")
+    assert len(found) == len(set(found)) == 6 and found[:4] == [f"Laptop {i}" for i in range(4)]
+
+
 def test_review_evidence_and_invalid_photo():
     summary = summarize(["Great screen but weak battery", "Battery is not good.", "unknown"])
     assert summary["Battery"]["negative"] == 2

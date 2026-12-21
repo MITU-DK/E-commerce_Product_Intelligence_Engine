@@ -32,8 +32,13 @@ VOCABULARY = {b.lower() for b in BRANDS if len(b) >= 5} | set(
 )
 
 
-def normalize_text(query):
+def normalize_text(query, frequency=None):
+    """Fix spelling. `frequency` counts catalog products per word, so real catalog words are left alone."""
     corrections = {}
+
+    def established(term, word):
+        # Rare misspellings also occur in titles. A real word is not a hundred times rarer than its neighbor.
+        return frequency is not None and frequency(term) * 100 >= max(1, frequency(word))
 
     def replace(match):
         term = match[0]
@@ -42,7 +47,7 @@ def normalize_text(query):
         elif 5 <= len(term) <= 14 and term not in VOCABULARY:
             candidates = [word for word in VOCABULARY if word[0] == term[0]
                           and DamerauLevenshtein.distance(term, word, score_cutoff=1) == 1]
-            corrected = candidates[0] if len(candidates) == 1 else term
+            corrected = candidates[0] if len(candidates) == 1 and not established(term, candidates[0]) else term
         else:
             corrected = term
         if corrected != term:
@@ -65,6 +70,20 @@ COMPARISON = re.compile(r"\b(" + OP + r")\s*" + NUMBER)
 UPPER = {"under", "below", "less than", "up to", "at most", "max", "maximum", "no more than"}
 STRICT = {"under", "below", "less than", "above", "over", "more than"}
 STARS = r"(?:stars?|rating|rated)\b"
+
+
+# Something sold for a device. "iphone case" asks for a case, so the device must not become a filter.
+ACCESSORY = re.compile(
+    r"\b(?:cases?|covers?|chargers?|cables?|cords?|adapters?|stands?|bags?|backpacks?|sleeves?|mounts?|holders?"
+    r"|protectors?|docks?|stickers?|skins?|straps?|bands?|pencils?|stylus|hubs?|(?:sd|memory) cards?"
+    r"|(?:external|portable|flash|usb|thumb) (?:hard )?drives?|external (?:hdd|ssd)|replacement|parts)\b")
+EXTRAS = re.compile(r"\b(?:with|without|including|includes|plus)\b.*")
+HORSEPOWER = re.compile(r"(?<![\d.])\d{1,3}(?:\.\d+)?\s*-?\s*hp\b")
+
+
+def is_accessory(text):
+    """Whether the query names an accessory. What a product comes with does not count."""
+    return bool(ACCESSORY.search(EXTRAS.sub(" ", text)))
 
 
 def amount(n, unit):
@@ -93,7 +112,11 @@ CAPACITY_RANGE = re.compile(
 )
 
 
-def parse_numbers(q, filters):
+def parse_numbers(q, filters, specs=True):
+    """Read limits into `filters`. `specs` is off for accessories, whose device specs are not their own."""
+    if not specs:
+        q = MEASURE.sub(" ", MEMORY.sub(" ", q))
+
     def capacity_interval(m):
         left, first_unit, separator, right, second_unit, label = m.groups()
         if separator == "and" and not m[0].startswith("between"):
@@ -121,6 +144,9 @@ def parse_numbers(q, filters):
     for m in COMPARISON.finditer(q):
         op, n, unit = m.groups()
         suffix = q[m.end():].strip()
+        if op in ("max", "min") and not unit and float(n) < 1000 and not re.search(r"₹|inr|rs", m[0]) \
+                and not re.match(STARS, suffix) and not re.search(r"\b(?:price|budget|cost|rating|rated)\s*$", q[:m.start()]):
+            continue  # "Air Max 90" is a model name.
         if re.match(STARS, suffix) or re.search(r"\b(?:rating|rated)\s*$", q[:m.start()]):
             bound(filters, "rating", op, float(n))
         elif not re.match(r"(?:[mgt]i?b|kg|g|lbs?|mah|ah|hours?|hrs?|inches|hz|mp|w|mm|g)\b", suffix):
@@ -134,6 +160,8 @@ def parse_numbers(q, filters):
             continue
         field = "battery" if m[2] in ("mah", "ah") else "weight"
         prefix = re.search(r"\b(" + OP + r")\s*$", q[:m.start()])
+        if not prefix and "category" not in filters and not re.search(r"\b(?:battery|weight|weighs)\b", q):
+            continue  # "20 lb aquarium sand" states a pack size, not a limit.
         op = prefix[1] if prefix else ("at least" if field == "battery" else "at most")
         bound(filters, field, op, amount_in_base_units(m))
     for m in MEMORY.finditer(q):
@@ -159,8 +187,8 @@ def parse_numbers(q, filters):
             raise ValueError(f"Conflicting {field} limits. Check the range.")
 
 
-def interpret(query, hints=None):
-    normalized, corrections = normalize_text(query)
+def interpret(query, hints=None, frequency=None):
+    normalized, corrections = normalize_text(query, frequency)
     if re.search(r"\b(?:laptop|phone|headphone)s?\s+(?:or|and)\s+(?:laptop|phone|headphone)s?\b", normalized):
         raise ValueError("Choose one product category per search.")
     if re.search(r"\b\d+\s*(?:gb|tb)?\s+or\s+\d+\s*(?:gb|tb)\b", normalized):
@@ -171,20 +199,25 @@ def interpret(query, hints=None):
     preferences = [m[1].strip() for m in PREFER.finditer(retrieval)]
     hard = PREFER.sub(" ", retrieval)
     filters = {}
-    if panel := re.search(r"\b(oled|amoled|ips|lcd)\b", hard):
-        filters["display"] = panel[1].upper()
-    if detected := category(hard):
-        filters["category"] = detected
-    brands = [b for b in BRANDS if re.search(rf"\b{b.lower()}\b", hard)]
+    accessory = is_accessory(hard)
+    detected = category(hard)
+    if not accessory:
+        if panel := re.search(r"\b(oled|amoled|ips|lcd)\b", hard):
+            filters["display"] = panel[1].upper()
+        if detected:
+            filters["category"] = detected
+    # Horsepower is not Hewlett-Packard, unless the query is about a computer.
+    named = hard if detected else HORSEPOWER.sub(" ", hard)
+    brands = [b for b in BRANDS if re.search(rf"\b{b.lower()}\b", named)]
     if excluded.intersection(b.lower() for b in brands):
         raise ValueError("A brand cannot be both required and excluded.")
     if excluded:
         filters["excluded_brands"] = [b for b in BRANDS if b.lower() in excluded]
-    if brands:
+    if brands and not accessory:
         filters["brand" if len(brands) == 1 else "brands"] = brands[0] if len(brands) == 1 else brands
-    parse_numbers(hard, filters)
+    parse_numbers(hard, filters, specs=not accessory)
     # Only accept model hints with literal evidence in the mandatory clause.
-    if isinstance(hints, dict):
+    if isinstance(hints, dict) and not accessory:
         for key in ("category", "brand", "weight", "battery"):
             val = hints.get(key)
             if not isinstance(val, str) or not val.strip() or val.lower() in ("any", "none", "null"):
