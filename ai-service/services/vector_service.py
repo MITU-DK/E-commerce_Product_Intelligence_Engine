@@ -1,13 +1,15 @@
 """Publish immutable Qdrant snapshots, then retrieve against one pinned version."""
 import os
 import math
-from collections import defaultdict
+from collections import OrderedDict, defaultdict
+from threading import Lock
 import uuid
 from functools import lru_cache
 
 from qdrant_client import QdrantClient, models as m
 
 import config
+from services.eligibility import Columns
 from services.entities import Entities
 from services.discovery import Suggestions
 from services.decisions import values
@@ -19,6 +21,8 @@ ALIAS = config.COLLECTION_NAME + "_active"
 BATCH = 50
 INDEX_FORMAT = 2
 MAX_LAYERS = 5
+PREFIX_CAP = 2000
+SCROLL_PAGE = 1000
 
 
 
@@ -50,7 +54,7 @@ def current(db):
 def records(db, name):
     offset = None
     while True:
-        items, offset = db.scroll(name, limit=100, offset=offset, with_payload=True, with_vectors=False)
+        items, offset = db.scroll(name, limit=SCROLL_PAGE, offset=offset, with_payload=True, with_vectors=False)
         yield from items
         if offset is None:
             return
@@ -183,10 +187,6 @@ class Snapshot:
         self.products, self.layers = catalog.products, catalog.layers
         self.hidden = dict(catalog.hidden)
         self.all_ids = set(self.products)
-        self.facets = defaultdict(set)
-        for pid, row in self.products.items():
-            for field in ("category", "brand"):
-                self.facets[field, str(row.get(field, "")).casefold()].add(pid)
         self.categories = defaultdict(list)
         self.browse = list(self.products.values())
         self.demo = all(str(row.get("id", "")).startswith("demo-") for row in self.browse)
@@ -196,6 +196,7 @@ class Snapshot:
             self.categories[row["category"]].append(row)
         self.docs = {pid: document(row) for pid, row in self.products.items()}
         self.lexical = BM25(self.docs)
+        self.columns = Columns(self.lexical.ids, self.products)
         self.entities = Entities(self.products)
         self.suggestions = Suggestions(self.products)
         self.decision_values = {pid: values(row) for pid,row in self.products.items()}
@@ -206,20 +207,42 @@ class Snapshot:
             allowed = ids if eligible is self.all_ids else eligible & ids
             if not allowed:
                 continue
-            gate = None
-            # A small delta shadows only a few points in its parent. Send the smaller side.
             hidden = self.hidden.get(layer, set())
-            if len(ids) - len(allowed) + len(hidden) < len(allowed):
-                denied = hidden if allowed is ids else hidden | (ids - allowed)
-                if denied:
-                    gate = m.Filter(must_not=[m.HasIdCondition(has_id=list(denied))])
-            else:
-                gate = m.Filter(must=[m.HasIdCondition(has_id=list(allowed))])
-            points = self.db.query_points(layer, query=vector, query_filter=gate, limit=limit,
-                                          with_payload=False).points
+            points = self.prefix(layer, vector, allowed, limit, len(ids) + len(hidden))
+            if points is None:
+                points = self.gated(layer, vector, ids, allowed, hidden, limit)
             candidates.extend((r.score, r.id) for r in points if r.id in allowed)
         candidates.sort(key=lambda pair: (-pair[0], pair[1]))
         return candidates[:limit]
+
+    def prefix(self, layer, vector, allowed, limit, total):
+        """Read the unfiltered nearest neighbours and keep the allowed ones.
+
+        Once the prefix holds `limit` allowed points they are the nearest allowed points, so no ID list
+        has to cross the network. Returns None when the filter is too selective for this to pay off.
+        """
+        fetch = min(total, max(2 * limit, math.ceil(2 * limit * total / len(allowed))))
+        while fetch <= PREFIX_CAP:
+            points = self.db.query_points(layer, query=vector, limit=fetch, with_payload=False).points
+            hits = [r for r in points if r.id in allowed]
+            if len(hits) >= limit or len(points) < fetch:
+                return hits[:limit]
+            if fetch >= total:
+                return hits
+            fetch = min(total, fetch * 4)
+        return None
+
+    def gated(self, layer, vector, ids, allowed, hidden, limit):
+        gate = None
+        # A small delta shadows only a few points in its parent. Send the smaller side.
+        if len(ids) - len(allowed) + len(hidden) < len(allowed):
+            denied = hidden if allowed is ids else hidden | (ids - allowed)
+            if denied:
+                gate = m.Filter(must_not=[m.HasIdCondition(has_id=list(denied))])
+        else:
+            gate = m.Filter(must=[m.HasIdCondition(has_id=list(allowed))])
+        return self.db.query_points(layer, query=vector, query_filter=gate, limit=limit,
+                                    with_payload=False).points
 
     def rescore(self, query, order, top_k, model):
         candidates = order[:max(15, top_k)]
@@ -231,6 +254,7 @@ class Snapshot:
 
     def retrieve(self, query, filters, top_k, strategy="hybrid", model=None, cross_encoder=None,
                  trace=None, policy=None):
+        mask = None
         if trace:
             eligible = set()
             for pid, product in self.products.items():
@@ -240,23 +264,15 @@ class Snapshot:
                 else:
                     trace.reject(reason, product)
         else:
-            eligible = self.all_ids
-            residual = dict(filters)
-            for field in ("brand", "category"):
-                value = residual.pop(field, None)
-                if value:
-                    group = self.facets.get((field, value.casefold()), set())
-                    if len(group) != len(self.all_ids):
-                        eligible = group if eligible is self.all_ids else eligible & group
-            if residual:
-                eligible = {pid for pid in eligible if first_failure(self.products[pid], residual) is None}
+            mask = self.columns.mask(filters)
+            eligible = self.all_ids if mask.all() else self.columns.ids_where(mask)
         if trace:
             trace.eligible = len(eligible)
             trace.mark("Filtering")
         if not eligible:
             return []
         limit = min(len(eligible), max(40, top_k * 2))
-        keyword = self.lexical.ranked_scores(query, eligible, limit) if strategy != "dense" else {}
+        keyword = self.lexical.ranked_scores(query, eligible, limit, mask) if strategy != "dense" else {}
         lexical = list(keyword)
         if trace:
             trace.mark("BM25")
@@ -293,9 +309,35 @@ class Snapshot:
                 for pid in order[:top_k]]
 
 
-@lru_cache(maxsize=2)
+_snapshots = OrderedDict()
+_snapshot_lock = Lock()
+_loading = {}
+KEPT_SNAPSHOTS = 2
+
+
 def snapshot(name):
-    return Snapshot(database(), name)
+    """Build each snapshot once. Concurrent first requests wait for one load instead of starting many."""
+    with _snapshot_lock:
+        if name in _snapshots:
+            _snapshots.move_to_end(name)
+            return _snapshots[name]
+        gate = _loading.setdefault(name, Lock())
+    with gate:
+        with _snapshot_lock:
+            if name in _snapshots:
+                return _snapshots[name]
+        built = Snapshot(database(), name)  # A failed load leaves the gate for the next attempt.
+        with _snapshot_lock:
+            _snapshots[name] = built
+            _loading.pop(name, None)
+            while len(_snapshots) > KEPT_SNAPSHOTS:
+                _snapshots.popitem(last=False)
+        return built
+
+
+def clear_snapshots():
+    with _snapshot_lock:
+        _snapshots.clear()
 
 
 def active_snapshot():

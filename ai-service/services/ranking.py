@@ -1,10 +1,10 @@
 """Deterministic catalog normalization, query constraints and rank fusion."""
 import hashlib
-from heapq import nsmallest
 import json
 import math
 import re
 import uuid
+import numpy as np
 from collections import Counter, defaultdict
 
 from services.query_units import measurement
@@ -134,35 +134,62 @@ def matches(p, filters):
 
 
 class BM25:
+    """Snapshot-pinned BM25. Postings are NumPy arrays so a query is a few vectorized adds."""
+
     def __init__(self, documents):
-        self.postings = defaultdict(list)
-        self.lengths = {}
-        for pid, text in documents.items():
-            tokens = words(text)
-            self.lengths[pid] = len(tokens)
+        self.ids = list(documents)
+        self.index = {pid: i for i, pid in enumerate(self.ids)}
+        self.size = len(self.ids)
+        # Tie-break rank: position of each ID in sorted order, so ties resolve like sorted(pid).
+        self.tiebreak = np.empty(self.size, dtype=np.int64)
+        self.tiebreak[sorted(range(self.size), key=self.ids.__getitem__)] = np.arange(self.size)
+        counts = defaultdict(list)
+        lengths = np.zeros(self.size)
+        for i, pid in enumerate(self.ids):
+            tokens = words(documents[pid])
+            lengths[i] = len(tokens)
             for token, count in Counter(tokens).items():
-                self.postings[token].append((pid, count))
-        self.size = len(documents)
-        self.average = sum(self.lengths.values()) / max(1, self.size) or 1
+                counts[token].append((i, count))
+        self.average = float(lengths.sum()) / max(1, self.size) or 1
         # Term contributions are constant for every request pinned to this snapshot.
-        for token, posting in self.postings.items():
+        self.postings = {}
+        for token, posting in counts.items():
+            docs = np.fromiter((i for i, _ in posting), dtype=np.int64, count=len(posting))
+            freq = np.fromiter((f for _, f in posting), dtype=np.float64, count=len(posting))
             idf = math.log(1 + (self.size - len(posting) + .5) / (len(posting) + .5))
-            self.postings[token] = [
-                (pid, idf * freq * 2.2 / (freq + 1.2 * (.25 + .75 * self.lengths[pid] / self.average)))
-                for pid, freq in posting
-            ]
+            self.postings[token] = (docs, idf * freq * 2.2 / (freq + 1.2 * (.25 + .75 * lengths[docs] / self.average)))
+
+    def set_weight(self, token, weight):
+        """Give every document containing `token` one fixed contribution."""
+        if token in self.postings:
+            docs, _ = self.postings[token]
+            self.postings[token] = (docs, np.full(len(docs), float(weight)))
+
+    def mask(self, eligible):
+        mask = np.zeros(self.size, dtype=bool)
+        mask[[self.index[pid] for pid in eligible if pid in self.index]] = True
+        return mask
 
     def rank(self, query, eligible, limit):
         return list(self.ranked_scores(query, eligible, limit))
 
-    def ranked_scores(self, query, eligible, limit):
-        scores = Counter()
+    def ranked_scores(self, query, eligible, limit, mask=None):
+        if mask is None:
+            mask = self.mask(eligible)
+        scores = np.zeros(self.size)
         for token in sorted(set(words(query))):
-            for pid, contribution in self.postings.get(token, ()):
-                if pid in eligible:
-                    scores[pid] += contribution
-        order = nsmallest(limit, scores, key=lambda pid: (-scores[pid], pid))
-        return {pid: scores[pid] for pid in order}
+            posting = self.postings.get(token)
+            if posting is not None:
+                scores[posting[0]] += posting[1]
+        found = np.flatnonzero((scores > 0) & mask)
+        if limit <= 0 or not len(found):
+            return {}
+        if len(found) > limit:
+            values = scores[found]
+            cutoff = np.partition(values, len(values) - limit)[len(values) - limit]
+            found = found[values >= cutoff]
+        top = found[np.lexsort((self.tiebreak[found], -scores[found]))][:limit]
+        return {self.ids[i]: float(scores[i]) for i in top}
 
 
 def fuse(*rankings, k=60):

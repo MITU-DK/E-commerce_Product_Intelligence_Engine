@@ -81,7 +81,7 @@ def test_parallel_reads_with_unavailable_cache(monkeypatch):
             assert api.get("/search/stats").json()["process_cache_errors"] >= 100
     finally:
         release.set()
-        vs.snapshot.cache_clear()
+        vs.clear_snapshots()
         search_metrics.client.cache_clear()
         if vs.current(db):
             db.update_collection_aliases(change_aliases_operations=[

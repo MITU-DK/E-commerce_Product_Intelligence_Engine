@@ -46,7 +46,7 @@ def run():
             idf = math.log(1 + (size - df + 0.5) / (df + 0.5))
             for token in axis:
                 key = token.lower()
-                index.postings[key] = [(pid, idf) for pid, _ in index.postings[key]]
+                index.set_weight(key, idf)
         built += time.perf_counter() - start
         for i, q in enumerate(queries):
             start = time.perf_counter()

@@ -1,0 +1,125 @@
+"""The vectorized paths must agree with the reference implementations on every product."""
+import math
+import random
+from collections import Counter, defaultdict
+from heapq import nsmallest
+
+import pytest
+
+from services.eligibility import Columns
+from services.ranking import BM25, first_failure, normalize, words
+
+BRANDS = ["HP", "Dell", "Lenovo", "Asus", "hp", ""]
+RAMS = ["8GB", "16 GB", "32GB", "1TB", "", None, "lots", "4096 MB"]
+DISPLAYS = ["OLED", "IPS", "oled", "", None]
+WEIGHTS = ["1.2kg", "1300 g", "2.5 lbs", "heavy", None, "1.28kg"]
+BATTERIES = ["5000mAh", "4 Ah", "long", None]
+
+
+def catalog(size, seed):
+    rng = random.Random(seed)
+    rows = {}
+    for i in range(size):
+        specs = {"ram": rng.choice(RAMS), "storage": rng.choice(RAMS), "display": rng.choice(DISPLAYS),
+                 "weight": rng.choice(WEIGHTS), "battery": rng.choice(BATTERIES)}
+        row = normalize({"id": f"p{i}", "name": f"{rng.choice(BRANDS)} Model {rng.randrange(40)}",
+                         "brand": rng.choice(BRANDS), "category": rng.choice(["laptop", "phone", "Laptop"]),
+                         "price": rng.choice([rng.randrange(10000, 100000), None, 55000.0, float("inf")]),
+                         "rating": rng.choice([3.5, 4.0, 4.5, None]), "specs": specs})
+        rows[row["product_id"]] = row
+    return rows
+
+
+def random_filters(rng):
+    filters = {}
+    for key, pool in (("min_price", [20000, 55000, 80000]), ("max_price", [30000, 55000, 90000]),
+                      ("min_rating", [3.5, 4.5]), ("max_rating", [4.0]), ("min_ram", [8, 16, 1024]),
+                      ("max_ram", [16, 32]), ("min_storage", [8]), ("max_storage", [1024]),
+                      ("min_weight", [1000]), ("max_weight", [1300, 2000]), ("min_battery", [4000]),
+                      ("max_battery", [5000]), ("ram", ["16GB", "8 GB", "lots", "4GB"]),
+                      ("storage", ["1TB", "8GB"]), ("weight", ["1.28kg", "heavy"]),
+                      ("battery", ["long"]), ("display", ["OLED", "IPS", "oled"]),
+                      ("brand", ["HP", "hp", "Nope"]), ("category", ["laptop", "Phone"]),
+                      ("brands", [["HP", "dell"], ["nobody"]]), ("excluded_brands", [["HP"], ["Dell", "Asus"]])):
+        if rng.random() < .25:
+            filters[key] = rng.choice(pool)
+            if key.startswith(("min_", "max_")) and key[4:] in ("price", "rating", "ram") and rng.random() < .5:
+                filters[key + "_exclusive"] = True
+    return filters
+
+
+@pytest.mark.parametrize("seed", range(6))
+def test_vectorized_mask_matches_first_failure(seed):
+    products = catalog(400, seed)
+    columns = Columns(list(products), products)
+    rng = random.Random(seed)
+    for _ in range(150):
+        filters = random_filters(rng)
+        expected = {pid for pid, row in products.items() if first_failure(row, filters) is None}
+        assert columns.ids_where(columns.mask(filters)) == expected, filters
+
+
+def legacy_scores(documents, query, eligible, limit):
+    postings, lengths = defaultdict(list), {}
+    for pid, text in documents.items():
+        tokens = words(text)
+        lengths[pid] = len(tokens)
+        for token, count in Counter(tokens).items():
+            postings[token].append((pid, count))
+    average = sum(lengths.values()) / max(1, len(documents)) or 1
+    scores = Counter()
+    for token in sorted(set(words(query))):
+        posting = postings.get(token, ())
+        idf = math.log(1 + (len(documents) - len(posting) + .5) / (len(posting) + .5))
+        for pid, freq in posting:
+            if pid in eligible:
+                scores[pid] += idf * freq * 2.2 / (freq + 1.2 * (.25 + .75 * lengths[pid] / average))
+    return {pid: scores[pid] for pid in nsmallest(limit, scores, key=lambda pid: (-scores[pid], pid))}
+
+
+@pytest.mark.parametrize("seed", range(4))
+def test_numpy_bm25_matches_reference_including_ties(seed):
+    rng = random.Random(seed)
+    vocabulary = ["laptop", "hp", "dell", "oled", "16gb", "ssd", "pro", "air", "silver"]
+    items = [(f"id{i:03d}", " ".join(rng.choices(vocabulary, k=rng.randrange(1, 6)))) for i in range(300)]
+    rng.shuffle(items)  # insertion order must not decide ties
+    documents = dict(items)
+    index = BM25(documents)
+    for _ in range(60):
+        query = " ".join(rng.sample(vocabulary + ["unknown"], rng.randrange(1, 4)))
+        eligible = {pid for pid in documents if rng.random() < .6}
+        limit = rng.choice([1, 5, 40, 500])
+        got = index.ranked_scores(query, eligible, limit)
+        want = legacy_scores(documents, query, eligible, limit)
+        assert list(got) == list(want)
+        assert got == pytest.approx(want, rel=1e-12)
+
+
+def test_integer_ids_break_ties_numerically():
+    index = BM25({10: "hp", 9: "hp", 100: "hp"})
+    assert index.rank("hp", {9, 10, 100}, 3) == [9, 10, 100]
+
+
+def test_concurrent_first_requests_build_one_snapshot(monkeypatch):
+    import threading
+    import time
+    from services import vector_service as vs
+
+    built = []
+
+    class Slow:
+        def __init__(self, db, name):
+            time.sleep(.2)
+            built.append(name)
+
+    monkeypatch.setattr(vs, "Snapshot", Slow)
+    monkeypatch.setattr(vs, "database", lambda: None)
+    vs.clear_snapshots()
+    results = []
+    threads = [threading.Thread(target=lambda: results.append(vs.snapshot("v1"))) for _ in range(12)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert built == ["v1"] and len({id(r) for r in results}) == 1
+    vs.clear_snapshots()
