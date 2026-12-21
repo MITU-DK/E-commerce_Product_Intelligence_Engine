@@ -1,20 +1,14 @@
-import os
 import sqlite3
 from time import perf_counter
 
 from fastapi import APIRouter, HTTPException, Query, UploadFile
 from pydantic import BaseModel, Field
 
-from services import search_metrics, learned
-from services.decisions import Scenario, decide, from_filters
-from services.discovery import Selection, refine, translate
-from services.ranking_policy import RankingPolicy
-from services.search_trace import SearchTrace
-from services.llm_service import generate_bulk_explanations, parse_query_with_llm
-from services.ranking import digest
-from services.query_plan import interpret
-from services.qdrant_store import reranker
-from services.snapshot import DenseUnavailable, active_snapshot
+from services import search_metrics
+from services.decisions import Scenario, decide
+from services.discovery import Selection, translate
+from services.search_service import SearchFailure, run_debug, run_search
+from services.snapshot import active_snapshot
 
 router = APIRouter()
 
@@ -39,78 +33,13 @@ def search(request: SearchRequest):
     started = perf_counter()
     try:
         result = run_search(request, started)
-    except Exception:
-        search_metrics.observe(None, False, (perf_counter()-started)*1000, "failed")
+    except Exception as exc:
+        search_metrics.observe(None, False, (perf_counter() - started) * 1000, "failed")
+        if isinstance(exc, SearchFailure):
+            raise HTTPException(exc.status, exc.message) from exc
         raise
     search_metrics.observe(result["count"], result["cache_hit"], result["elapsed_ms"], result["ranking"])
     return result
-
-
-def run_search(request, started):
-    query = request.query.strip()
-    if not query:
-        raise HTTPException(400, "Query cannot be empty")
-    try:
-        index = active_snapshot()
-    except LookupError as exc:
-        raise HTTPException(409, str(exc)) from exc
-    except Exception as exc:
-        raise HTTPException(503, "Cannot verify the active catalog. Retry shortly.") from exc
-    try:
-        plan = interpret(translate(query), parse_query_with_llm(query))
-        filters = plan["filters"]
-    except ValueError as exc:
-        raise HTTPException(422, str(exc)) from exc
-    facets = {}
-    total = None
-    if request.selection is not None:
-        filters, facets, total = refine(index, filters, request.selection)
-        if not total:
-            # A conflicting facet can overwrite a mandatory query filter. Never carry that into a decision.
-            compatible = all(filters.get(k) == v for k, v in plan["filters"].items()
-                             if k in ("category", "brand", "ram", "storage"))
-            return {"query":query, **plan, "scenario": from_filters(filters) if compatible else None,
-                    "facets":facets, "eligible":0, "results":[], "count":0,
-                    "ranking":"filtered", "ranking_reason":"no_candidates", "version":index.name,
-                    "cache_hit":False, "elapsed_ms":round((perf_counter()-started)*1000,2)}
-        plan["filters"] = filters
-    mode = os.getenv("SEARCH_RERANK", "0")
-    if request.variant in ("adaptive", "hybrid"):
-        mode = "auto" if request.variant == "adaptive" else "0"
-    if mode not in {"auto", "1", "learned"}:
-        mode = "0"
-    try:
-        budget = max(0, int(os.getenv("RERANK_BUDGET_MS", "350")))
-    except ValueError:
-        budget = 350
-    key = "search:v5:" + digest([index.name, query, filters, request.top_k, mode, budget, learned.artifact()])
-    cached = search_metrics.read(key)
-    hit = (isinstance(cached, dict) and isinstance(cached.get("results"), list)
-           and all(isinstance(row, dict) and "product_id" in row for row in cached["results"])
-           and cached.get("ranking") in ("hybrid", "reranked", "learned") and isinstance(cached.get("reason"), str))
-    if not hit:
-        policy = RankingPolicy(mode, started, budget, reranker)
-        try:
-            results = index.retrieve(plan["retrieval_query"], filters, request.top_k, policy=policy)
-        except DenseUnavailable:
-            fallback = RankingPolicy("0", started, budget, reranker)
-            results = index.retrieve(plan["retrieval_query"], filters, request.top_k,
-                                     strategy="keyword", policy=fallback)
-            policy.method = "keyword"
-            policy.reason = "vectors_unavailable"
-            policy.degraded = True
-        cached = {"results": results, "ranking": policy.method, "reason": policy.reason}
-        if not policy.degraded and policy.reason != "budget_spent":
-            search_metrics.save(key, cached)
-    results = cached["results"]
-    explanations = generate_bulk_explanations(query, results) if results else {}
-    for product in results:
-        explanation = explanations.get(product["product_id"])
-        product["ai_explanation"] = explanation if isinstance(explanation, str) else ""
-    elapsed = round((perf_counter() - started) * 1000, 2)
-    return {"query": query, **plan, "scenario":from_filters(filters), "facets": facets, "eligible": total, "results": results, "count": len(results),
-            "ranking": cached["ranking"], "ranking_reason": cached["reason"], "version": index.name,
-            "cache_hit": hit, "elapsed_ms": elapsed}
 
 
 class DebugRequest(SearchRequest):
@@ -120,38 +49,10 @@ class DebugRequest(SearchRequest):
 
 @router.post("/search/debug")
 def debug_search(request: DebugRequest):
-    """Run uncached with deterministic parsing and no customer analytics."""
-    query = request.query.strip()
-    if not query:
-        raise HTTPException(400, "Query cannot be empty")
-    trace = SearchTrace()
     try:
-        plan = interpret(translate(query))
-        filters = plan["filters"]
-    except ValueError as exc:
-        raise HTTPException(422, str(exc)) from exc
-    trace.mark("Parsing")
-    try:
-        index = active_snapshot()
-        trace.mark("Catalog lookup")
-        model = reranker() if request.rerank and not request.lambdamart else None
-        if model is not None:
-            trace.mark("Model lookup")
-        index.retrieve(plan["retrieval_query"], filters, request.top_k, cross_encoder=model, trace=trace)
-        if request.lambdamart and trace.ranks["hybrid"]:
-            pool = [row["id"] for row in trace.ranks["hybrid"]]
-            ids, values = learned.rank(plan["retrieval_query"], pool, index.products)
-            trace.mark("LambdaMART")
-            trace.record("reranked", ids, values, index.products)
-    except LookupError as exc:
-        raise HTTPException(409, str(exc)) from exc
-    except Exception as exc:
-        raise HTTPException(503, "Check the catalog connection and local search models.") from exc
-    return {"query": query, **plan, "version": index.name,
-            "size": len(index.products), "eligible": trace.eligible, "rejections": trace.rejections,
-            "top_k": request.top_k, "rerank": request.rerank or request.lambdamart, "lambdamart": request.lambdamart, "ranks": trace.ranks,
-            "products": trace.products, "timings": trace.timings,
-            "elapsed_ms": round((perf_counter() - trace.started) * 1000, 3)}
+        return run_debug(request)
+    except SearchFailure as failure:
+        raise HTTPException(failure.status, failure.message) from failure
 
 
 @router.get("/catalog/overview")

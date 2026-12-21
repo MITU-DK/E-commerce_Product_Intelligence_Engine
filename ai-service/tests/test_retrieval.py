@@ -95,11 +95,12 @@ def test_snapshot_reuse_changes_deletes_and_failed_publish(db):
 
 def test_search_endpoint_and_cache(db, monkeypatch):
     from routers import search
+    from services import search_service
     cache = {}
     monkeypatch.setattr(search_metrics, "read", cache.get)
     monkeypatch.setattr(search_metrics, "save", lambda key, value: cache.update({key: json.loads(json.dumps(value))}))
-    monkeypatch.setattr(search, "parse_query_with_llm", lambda q: {})
-    monkeypatch.setattr(search, "generate_bulk_explanations", lambda q, p: {})
+    monkeypatch.setattr(search_service, "parse_query_with_llm", lambda q: {})
+    monkeypatch.setattr(search_service, "generate_bulk_explanations", lambda q, p: {})
     monkeypatch.setenv("SEARCH_RERANK", "0")
     monkeypatch.setattr(store, "database", lambda: db)
     monkeypatch.setattr(store, "encoder", Encoder)
@@ -268,6 +269,7 @@ def test_groq_payloads_and_fallback_without_network(monkeypatch):
 
 def test_debug_trace_matches_shared_retrieval(db, monkeypatch):
     from routers import search
+    from services import search_service
 
     class Reverse:
         def predict(self, pairs):
@@ -278,13 +280,15 @@ def test_debug_trace_matches_shared_retrieval(db, monkeypatch):
     result = catalog_index.publish(db, rows, Encoder())
     index = snapshots.Snapshot(db, result["collection"])
     monkeypatch.setattr(search, "active_snapshot", lambda: index)
+
+    monkeypatch.setattr(search_service, "active_snapshot", lambda: index)
     monkeypatch.setattr(store, "encoder", Encoder)
-    monkeypatch.setattr(search, "reranker", Reverse)
+    monkeypatch.setattr(search_service, "reranker", Reverse)
     def forbidden(*args):
         pytest.fail("Debug runs must stay local and uncached")
     for method in ("read", "save", "observe"):
         monkeypatch.setattr(search_metrics, method, forbidden)
-    monkeypatch.setattr(search, "parse_query_with_llm", forbidden)
+    monkeypatch.setattr(search_service, "parse_query_with_llm", forbidden)
     client = TestClient(app)
     query = "HP laptop under 55000"
     for rerank in (False, True):
@@ -314,11 +318,14 @@ def test_debug_trace_matches_shared_retrieval(db, monkeypatch):
 
 def test_degraded_keyword_search_never_cached(db, monkeypatch):
     from routers import search
+    from services import search_service
     catalog_index.publish(db, [PRODUCT, dict(PRODUCT, id="b", price=60000)], Encoder())
     index = snapshots.Snapshot(db, store.current(db))
     monkeypatch.setattr(search, "active_snapshot", lambda: index)
-    monkeypatch.setattr(search, "parse_query_with_llm", lambda q: {})
-    monkeypatch.setattr(search, "generate_bulk_explanations", lambda q, p: {})
+
+    monkeypatch.setattr(search_service, "active_snapshot", lambda: index)
+    monkeypatch.setattr(search_service, "parse_query_with_llm", lambda q: {})
+    monkeypatch.setattr(search_service, "generate_bulk_explanations", lambda q, p: {})
     monkeypatch.setattr(search_metrics, "read", lambda key: None)
     monkeypatch.setattr(search_metrics, "save", lambda *args: pytest.fail("Cached degraded results"))
     monkeypatch.setattr(store, "encoder", Encoder)
@@ -330,6 +337,8 @@ def test_degraded_keyword_search_never_cached(db, monkeypatch):
     assert result["ranking"] == "keyword" and result["count"] == 1
     assert result["results"][0]["price"] == 50000
     monkeypatch.setattr(search, "active_snapshot", unavailable)
+
+    monkeypatch.setattr(search_service, "active_snapshot", unavailable)
     assert client.post("/search", json={"query": "HP"}).status_code == 503
 
 
@@ -357,9 +366,12 @@ def test_recommendations_reject_stale_and_respect_constraints(db, monkeypatch):
 
 def test_catalog_overview(db, monkeypatch):
     from routers import search
+    from services import search_service
     catalog_index.publish(db, [PRODUCT, dict(PRODUCT, id="b")], Encoder())
     index = snapshots.Snapshot(db, store.current(db))
     monkeypatch.setattr(search, "active_snapshot", lambda: index)
+
+    monkeypatch.setattr(search_service, "active_snapshot", lambda: index)
     report = TestClient(app).get("/catalog/overview").json()
     assert report["count"] == 2 and report["categories"] == [{"name": "Laptop", "count": 2}]
 
@@ -379,11 +391,14 @@ def test_fast_filter_path_matches_trace_across_layers(db):
 
 def test_malformed_cache_and_model_failure(db, monkeypatch):
     from routers import search
+    from services import search_service
     catalog_index.publish(db, [PRODUCT], Encoder())
     index = snapshots.Snapshot(db, store.current(db))
     monkeypatch.setattr(search, "active_snapshot", lambda: index)
-    monkeypatch.setattr(search, "parse_query_with_llm", lambda q: {})
-    monkeypatch.setattr(search, "generate_bulk_explanations", lambda q, rows: {})
+
+    monkeypatch.setattr(search_service, "active_snapshot", lambda: index)
+    monkeypatch.setattr(search_service, "parse_query_with_llm", lambda q: {})
+    monkeypatch.setattr(search_service, "generate_bulk_explanations", lambda q, rows: {})
     monkeypatch.setattr(search_metrics, "read", lambda key: {"results": ["invalid"]})
     def offline():
         raise OSError("model unavailable")
@@ -394,11 +409,14 @@ def test_malformed_cache_and_model_failure(db, monkeypatch):
 
 def test_browse_pages_and_category_totals(db, monkeypatch):
     from routers import search
+    from services import search_service
     rows = [dict(PRODUCT, id=f"demo-{i:02}") for i in range(14)]
     rows[-1]["category"] = "Phone"
     catalog_index.publish(db, rows, Encoder())
     index = snapshots.Snapshot(db, store.current(db))
     monkeypatch.setattr(search, "active_snapshot", lambda: index)
+
+    monkeypatch.setattr(search_service, "active_snapshot", lambda: index)
     client = TestClient(app)
     first = client.get("/catalog/overview").json()
     assert first["demo"] and first["total"] == 14 and len(first["preview"]) == 12
@@ -410,9 +428,12 @@ def test_browse_pages_and_category_totals(db, monkeypatch):
 
 def test_decision_snapshot_guard_and_exact_panel(db, monkeypatch):
     from routers import search
+    from services import search_service
     catalog_index.publish(db, [dict(PRODUCT, description="14-inch OLED laptop")], Encoder())
     index = snapshots.Snapshot(db, store.current(db))
     monkeypatch.setattr(search, "active_snapshot", lambda: index)
+
+    monkeypatch.setattr(search_service, "active_snapshot", lambda: index)
     client = TestClient(app)
     request = dict(category="laptop", goals={"display": dict(op="eq", target="OLED", locked=True)})
     assert client.post("/decisions", json=dict(request, version="old")).status_code == 409
