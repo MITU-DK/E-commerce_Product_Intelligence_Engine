@@ -69,7 +69,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker compose up --build -d --wait
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
       - run: python3 scripts/smoke.py
+      - run: node scripts/ui_check.mjs
       - run: python3 scripts/recovery.py
       - if: failure()
         run: docker compose logs --tail 80

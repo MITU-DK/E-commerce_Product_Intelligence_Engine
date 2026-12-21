@@ -9,6 +9,7 @@ import searchRoutes from './routes/searchRoutes.js';
 import compareRoutes from './routes/compareRoutes.js';
 
 export const app = express();
+app.disable('x-powered-by');
 app.use('/api', observe);
 
 if (!db) app.use(cors());

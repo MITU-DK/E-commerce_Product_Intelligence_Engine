@@ -217,7 +217,7 @@ docker compose -f docker-compose.yml -f compose.monitor.yaml up --build -d --wai
 
 ## Verification
 
-With a fresh demo running, execute `python3 scripts/smoke.py` from the repository root. It checks pagination, budget filtering, cache reuse, model inference, comparison, recommendations, analytics and direct navigation without replacing catalog data.
+With a fresh demo running, execute `python3 scripts/smoke.py` from the repository root. It checks pagination, budget filtering, cache reuse, model inference, comparison, recommendations, analytics, security headers and direct navigation without replacing catalog data. Run `node scripts/ui_check.mjs` (Node 22 or later and Chrome) to drive search, comparison and the decision lab in a real browser. It fails on console errors and Content-Security-Policy violations.
 
 [GitHub Actions](.github/workflows/ci.yml) runs the following checks on pushes and pull requests.
 

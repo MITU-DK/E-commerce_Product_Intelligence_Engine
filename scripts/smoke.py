@@ -14,7 +14,18 @@ def api(path, body=None):
         return json.load(response)
 
 
+def check_security_headers():
+    with urlopen(Request(base + "/", headers={"X-Facet": "1"}), timeout=30) as response:
+        headers = response.headers
+    assert "frame-ancestors 'none'" in headers["Content-Security-Policy"], "Missing CSP"
+    assert headers["X-Content-Type-Options"] == "nosniff"
+    assert headers["X-Frame-Options"] == "DENY"
+    with urlopen(Request(base + "/api/catalog/overview", headers={"X-Facet": "1"}), timeout=30) as response:
+        assert "X-Powered-By" not in response.headers, "Gateway discloses its framework"
+
+
 def main():
+    check_security_headers()
     catalog = api("catalog/overview")
     assert catalog["demo"] and catalog["count"] == 18, "Run against a fresh Facet demo"
     assert len(api("catalog/overview?offset=12")["preview"]) == 6
