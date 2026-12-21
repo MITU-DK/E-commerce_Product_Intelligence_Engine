@@ -144,6 +144,21 @@ The [initial run](benchmarks/distinct-100k.json) encoded 100,000 distinct descri
 
 The optimized path precomputes BM25 contributions, narrows candidates by category and brand, and sends the smaller inclusion or exclusion set to Qdrant. Each run used 100 requests, five repeating queries and three clients on a Core i7-12700H with two inference threads and two CPUs allocated to Qdrant. Separate runs are sensitive to machine load. These figures cover local retrieval only and exclude HTTP, PostgreSQL, Redis, reranking, Groq and rendering.
 
+### Search API under load at 100,000 products
+
+[This k6 run](benchmarks/search-load-100k.json) drives `POST /search` with unique queries against the same 100,000-offer catalog, so the result cache cannot answer. Profiling showed that the hard filters and BM25 scored every product in Python on each request. Eligibility now compares precomputed numeric and brand columns, and BM25 adds NumPy posting arrays. A new snapshot parses specifications once at load. Dense retrieval reads an unfiltered prefix and keeps allowed points, instead of sending tens of thousands of IDs to Qdrant. It falls back to the ID gate for very selective filters.
+
+| Default adaptive ranking, 40 s closed loop | Searches/s | p50 | p95 | p99 |
+| --- | ---: | ---: | ---: | ---: |
+| Before, one process, 8 clients | 7.16 | 1,133 ms | 1,546 ms | 1,782 ms |
+| After, one process, 8 clients | 48.6 | 184 ms | 322 ms | 394 ms |
+| After, four workers, 16 clients | 127.6 | 75 ms | 363 ms | 476 ms |
+| After, four workers, through the Node gateway | 131.6 | 70 ms | 342 ms | 442 ms |
+
+With reranking off, one process went from 7.3 to 56.1 searches/s and p95 from 1,578 ms to 271 ms. The top five IDs matched on 150 of 150 random queries, so retrieval is unchanged. With adaptive reranking 29 of those 150 lists differ. The old code usually exhausted its 350 ms budget and kept hybrid order, while the faster path reranks those queries. Randomized tests compare the vectorized filters and BM25 with the previous implementations. Cold start dropped from about 17 s to about 7 s with larger scroll pages, and concurrent first requests share one snapshot load. The service now loads the models and the active snapshot at startup. Set `SEARCH_WORKERS` for more processes, and note that each pins its own snapshot, about 400 MB at 100,000 products.
+
+The k6 client ran on the same 20-thread laptop, with 14 GiB of RAM shared with a desktop session. Absolute numbers will differ on other hardware. Only the search path was loaded. A decision request still scans the whole category in Python and took about 0.9 s at 100,000 offers, against the 14 ms median measured on 2,715.
+
 ### One million products, lexical retrieval only
 
 [This separate workload](benchmarks/million-bm25.json) generated one million unique combinations of attributes and processed 100 shards of 10,000 titles with global term frequencies. All five hits contained all four requested terms for each of 20 synthetic queries. Reported search times sum the work per query across shards and exclude shard construction. This experiment excludes dense vectors and the HTTP stack. Run `python million_check.py` from `ai-service` to repeat it.

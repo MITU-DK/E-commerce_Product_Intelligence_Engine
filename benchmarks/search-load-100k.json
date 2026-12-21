@@ -1,0 +1,92 @@
+{
+  "catalog": "100,000 distinct synthetic laptop offers, one local Qdrant, MiniLM embeddings, Redis result cache",
+  "machine": "Core i7-12700H, 20 threads, 14 GiB RAM shared with a desktop session; k6 on the same host; OMP_NUM_THREADS=2 per process",
+  "workload": "k6 closed loop, every query unique (price thresholds and brands vary) so the result cache cannot answer; 40 s (hybrid-only: 30 s)",
+  "adaptive_ranking_default": {
+    "before_1_process_8_clients": {
+      "vus": 8,
+      "requests": 289,
+      "requests_per_second": 7.16,
+      "failed_rate": 0,
+      "p50_ms": 1133.13,
+      "p90_ms": 1462.1,
+      "p95_ms": 1545.71,
+      "p99_ms": 1781.53,
+      "max_ms": 2009.53
+    },
+    "after_1_process_8_clients": {
+      "vus": 8,
+      "requests": 1950,
+      "requests_per_second": 48.6,
+      "failed_rate": 0,
+      "p50_ms": 184.12,
+      "p90_ms": 246.3,
+      "p95_ms": 321.59,
+      "p99_ms": 394.21,
+      "max_ms": 523.25
+    },
+    "after_4_workers_16_clients": {
+      "vus": 16,
+      "requests": 5123,
+      "requests_per_second": 127.56,
+      "failed_rate": 0,
+      "p50_ms": 75.17,
+      "p90_ms": 325.76,
+      "p95_ms": 362.94,
+      "p99_ms": 476.42,
+      "max_ms": 694.8
+    },
+    "after_4_workers_16_clients_through_gateway": {
+      "vus": 16,
+      "requests": 5285,
+      "requests_per_second": 131.57,
+      "failed_rate": 0,
+      "p50_ms": 70.05,
+      "p90_ms": 294.28,
+      "p95_ms": 342.05,
+      "p99_ms": 441.96,
+      "max_ms": 848.12
+    }
+  },
+  "hybrid_only_SEARCH_RERANK_0_1_process_8_clients": {
+    "before": {
+      "vus": 8,
+      "requests": 224,
+      "requests_per_second": 7.34,
+      "failed_rate": 0,
+      "p50_ms": 1133.89,
+      "p90_ms": 1441.71,
+      "p95_ms": 1578.18,
+      "p99_ms": 1652.66,
+      "max_ms": 2006.15
+    },
+    "after": {
+      "vus": 8,
+      "requests": 1690,
+      "requests_per_second": 56.12,
+      "failed_rate": 0,
+      "p50_ms": 168.33,
+      "p90_ms": 232.13,
+      "p95_ms": 270.65,
+      "p99_ms": 347.38,
+      "max_ms": 434.14
+    }
+  },
+  "after_4_workers_16_clients_70pct_repeated_queries": {
+    "vus": 16,
+    "requests": 9200,
+    "requests_per_second": 228.85,
+    "failed_rate": 0,
+    "p50_ms": 30.97,
+    "p90_ms": 208.65,
+    "p95_ms": 314.93,
+    "p99_ms": 430.38,
+    "max_ms": 714.09
+  },
+  "notes": [
+    "Retrieval results are identical before and after: top-5 product IDs matched on 150 of 150 random queries with reranking off.",
+    "With adaptive reranking, 29 of 150 top-5 lists differ. The old code usually spent its 350 ms budget before reranking and fell back to hybrid order; the faster path reranks those queries.",
+    "The gateway and repeated-query runs used the code before the SQLite WAL change; the later 4-worker direct run dropped zero telemetry writes (16 before).",
+    "Run: k6 run -e BASE=http://127.0.0.1:8000 -e VUS=8 -e DURATION=40s -e MODE=unique benchmarks/load/search.js"
+  ]
+}
