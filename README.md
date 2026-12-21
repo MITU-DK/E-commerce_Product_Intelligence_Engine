@@ -11,13 +11,13 @@
 
 | | |
 | --- | --- |
-| Search at 100,000 products | 49 searches/s and p95 322 ms in one process, against 7 searches/s and 1,546 ms before profiling. Four workers reach 128 searches/s. |
-| Web client path (facet counts) | 28 searches/s, against 1.3 before. |
+| Search quality | nDCG@10 0.431 on 8,956 held-out Amazon ESCI queries over 247,190 real products, against 0.366 for BM25 and 0.381 for the previous version. |
+| Search speed | 83 searches/s with four processes at 247,190 products, or 134/s with the fast ranking mode. Retrieval alone takes about 10 ms. Autocomplete went from 377 ms to 4 ms. |
+| Synthetic scale | At 100,000 generated products, profiling took one process from 7 to 49 searches/s and p95 from 1,546 to 322 ms. |
 | Decision lab at 100,000 offers | 156 ms, against 1.97 s. Results are checked identical to the earlier implementation on random scenarios. |
-| Ranking quality | nDCG@5 0.750 for LambdaMART against 0.725 for BM25 on 8,956 held-out Amazon ESCI queries. |
-| Tests | 124 Python (11 need Postgres and Qdrant), 11 gateway, 11 client, a browser check of five user flows and a crash-recovery drill. |
+| Tests | 145 Python (11 need Postgres and Qdrant), 11 gateway, 11 client, a browser check of five user flows and a crash-recovery drill. |
 
-All figures are measured on synthetic or historical catalogs on one laptop. [Benchmarks](docs/benchmarks.md) lists how each was produced.
+All figures come from one laptop. [Benchmarks](docs/benchmarks.md) lists how each was produced.
 
 ## Run locally
 

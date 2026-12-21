@@ -1,0 +1,212 @@
+{
+  "what": "k6 closed loop replaying the 8,956 held-out ESCI queries in order against POST /search on the 247,190-product catalog. Redis flushed before each run, every query distinct.",
+  "machine": "Core i7-12700H laptop, 20 threads, 14 GiB RAM shared with a desktop session; client on the same host; OMP_NUM_THREADS=2 per process",
+  "current_default_auto": {
+    "1_worker": [
+      {
+        "mode": "real queries",
+        "vus": 1,
+        "duration": "25s",
+        "requests": 220,
+        "requests_per_second": 8.79,
+        "failed_rate": 0,
+        "p50_ms": 115.24,
+        "p90_ms": 125.37,
+        "p95_ms": 132.58,
+        "p99_ms": 154.41,
+        "max_ms": 177.9
+      },
+      {
+        "mode": "real queries",
+        "vus": 8,
+        "duration": "25s",
+        "requests": 1062,
+        "requests_per_second": 42.23,
+        "failed_rate": 0,
+        "p50_ms": 150.98,
+        "p90_ms": 330.26,
+        "p95_ms": 403.67,
+        "p99_ms": 567.33,
+        "max_ms": 770.66
+      }
+    ],
+    "4_workers": [
+      {
+        "mode": "real queries",
+        "vus": 8,
+        "duration": "25s",
+        "requests": 1349,
+        "requests_per_second": 53.66,
+        "failed_rate": 0,
+        "p50_ms": 128.13,
+        "p90_ms": 256.48,
+        "p95_ms": 290.81,
+        "p99_ms": 366.2,
+        "max_ms": 677.42
+      },
+      {
+        "mode": "real queries",
+        "vus": 16,
+        "duration": "25s",
+        "requests": 2088,
+        "requests_per_second": 82.96,
+        "failed_rate": 0,
+        "p50_ms": 163.44,
+        "p90_ms": 312.1,
+        "p95_ms": 390.8,
+        "p99_ms": 778.21,
+        "max_ms": 1126.89
+      }
+    ]
+  },
+  "current_learned_only_4_workers": [
+    {
+      "mode": "real queries",
+      "vus": 16,
+      "duration": "25s",
+      "requests": 3359,
+      "requests_per_second": 133.97,
+      "failed_rate": 0,
+      "p50_ms": 116.89,
+      "p90_ms": 156.13,
+      "p95_ms": 167,
+      "p99_ms": 191.22,
+      "max_ms": 332.15
+    }
+  ],
+  "before_this_change_df5fc90_auto": {
+    "1_worker": [
+      {
+        "mode": "real queries",
+        "vus": 1,
+        "duration": "25s",
+        "requests": 1048,
+        "requests_per_second": 41.9,
+        "failed_rate": 0,
+        "p50_ms": 17.11,
+        "p90_ms": 53.52,
+        "p95_ms": 78.81,
+        "p99_ms": 100.93,
+        "max_ms": 144.94
+      },
+      {
+        "mode": "real queries",
+        "vus": 8,
+        "duration": "25s",
+        "requests": 1430,
+        "requests_per_second": 56.94,
+        "failed_rate": 0,
+        "p50_ms": 118.37,
+        "p90_ms": 282.12,
+        "p95_ms": 328.18,
+        "p99_ms": 394.24,
+        "max_ms": 588.71
+      }
+    ],
+    "4_workers": [
+      {
+        "mode": "real queries",
+        "vus": 16,
+        "duration": "25s",
+        "requests": 2651,
+        "requests_per_second": 105.51,
+        "failed_rate": 0,
+        "p50_ms": 68.01,
+        "p90_ms": 309.83,
+        "p95_ms": 337.25,
+        "p99_ms": 423.44,
+        "max_ms": 772.66
+      }
+    ]
+  },
+  "rerank_budget_350ms_4_workers": [
+    {
+      "mode": "real queries",
+      "vus": 8,
+      "duration": "25s",
+      "requests": 573,
+      "requests_per_second": 22.77,
+      "failed_rate": 0,
+      "p50_ms": 358.12,
+      "p90_ms": 468.13,
+      "p95_ms": 519.06,
+      "p99_ms": 615.91,
+      "max_ms": 877.89
+    },
+    {
+      "mode": "real queries",
+      "vus": 16,
+      "duration": "25s",
+      "requests": 1105,
+      "requests_per_second": 43.71,
+      "failed_rate": 0,
+      "p50_ms": 328.49,
+      "p90_ms": 574.25,
+      "p95_ms": 676.19,
+      "p99_ms": 885.33,
+      "max_ms": 1364.28
+    }
+  ],
+  "live_publication": {
+    "what": "One worker, 8 clients for 300 s while a script published three delta versions (247,190 products, 2 points each). Before the version-handoff fix.",
+    "k6": {
+      "requests": 10352,
+      "failed_rate": 0,
+      "p50_ms": 175.22,
+      "p95_ms": 456.22,
+      "p99_ms": 718.45,
+      "max_ms": 15689.38
+    },
+    "resident_mb_every_15_s": [
+      1668,
+      1902,
+      1931,
+      1938,
+      2219,
+      2692,
+      2694,
+      2695,
+      3245,
+      3225,
+      3226,
+      3232,
+      3375,
+      3375,
+      3375,
+      3375,
+      3375,
+      3376,
+      3389,
+      3398
+    ],
+    "after_fix_130_s": {
+      "mode": "real queries",
+      "vus": 8,
+      "duration": "130s",
+      "requests": 4403,
+      "requests_per_second": 33.8,
+      "failed_rate": 0,
+      "p50_ms": 191.86,
+      "p90_ms": 349.39,
+      "p95_ms": 544.3,
+      "p99_ms": 1333.73,
+      "max_ms": 2483.99
+    }
+  },
+  "autocomplete_http": {
+    "what": "GET /suggest, one client, prefixes of held-out queries",
+    "current": {
+      "requests": 1000,
+      "p50_ms": 4.04,
+      "p95_ms": 7.63,
+      "p99_ms": 10.01,
+      "max_ms": 14.59
+    },
+    "before_df5fc90": {
+      "requests": 40,
+      "p50_ms": 376.79,
+      "p95_ms": 1230.63,
+      "max_ms": 1369.49
+    }
+  }
+}

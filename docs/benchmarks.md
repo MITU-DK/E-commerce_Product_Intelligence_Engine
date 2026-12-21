@@ -13,18 +13,24 @@ The [evaluation](../ai-service/tools/evaluate_decisions.py) sweeps 54 generated 
 
 The [recorded run](../benchmarks/decisions.json) measures sequential in-process calls after normalization. It excludes HTTP, indexing and rendering. The decision function handled about 513 scenarios per second. The evaluator process peaked at 54.4 MiB RSS on Linux. This excludes the application stack. On recovered cases mean weighted loss was 3.43 for the optimizer, 3.51 for cheapest eligible and 5.82 for fewest changes then price. The optimizer directly minimizes that metric. Shopper preference and conversion remain untested.
 
-## Ranking on independently judged products
+## Search quality on 247,190 real products
 
-The [title-only LambdaMART model](../ai-service/models/esci.txt) trained on **419,653 pairs across 20,888 queries** from the US small split of the [Amazon Shopping Queries Dataset](https://github.com/amazon-science/esci-data/tree/7916cdf6ab75a462e77f20ab40428a10923998d5). The [held-out run](../benchmarks/esci.json) compared both rankers on identical judged candidate pools across **8,956 queries** and 181,701 pairs. There were no overlapping query strings after case and whitespace normalization.
+The [evaluation](../ai-service/tools/evaluate_esci.py) runs the production parser, filters, retrieval and ranking over a catalog built from the public [Amazon Shopping Queries Dataset](https://github.com/amazon-science/esci-data/tree/7916cdf6ab75a462e77f20ab40428a10923998d5) (US, small version). The [catalog](../ai-service/tools/esci_catalog.py) holds every product judged for the 8,956 held-out test queries plus the products of 5,000 training queries, 247,190 in all. People graded 181,701 of the test pairs. Nothing was trained or tuned on the test queries. The ranker was fitted on 4,000 training queries, and 1,000 others chose between designs. No training query text appears among the test queries.
 
-| Ranking method | nDCG@5 |
-| --- | ---: |
-| BM25 computed within each candidate pool | 0.72509 |
-| LightGBM LambdaMART | 0.75037 |
+| Ranking, 8,956 held-out queries | nDCG@10 | Exact-match recall@10 | Queries with an exact match in top 10 | Median latency |
+| --- | ---: | ---: | ---: | ---: |
+| BM25 keyword | 0.366 | 35.0% | 71.4% | 0.5 ms |
+| MiniLM vectors | 0.336 | 31.8% | 69.8% | 9.4 ms |
+| Hybrid (reciprocal rank fusion) | 0.380 | 36.6% | 75.2% | 9.7 ms |
+| LambdaMART on retrieval scores | 0.397 | 38.4% | 76.4% | 14.6 ms |
+| **LambdaMART, then cross-encoder on the top 20 (default)** | **0.431** | **41.0%** | **78.5%** | 94.9 ms |
+| Default before this work | 0.381 | 36.1% | 74.3% | 11.7 ms |
 
-This measures reranking on supplied candidates. It cannot establish storefront conversion, full-catalog recall or improvements on the local demo. Grades were 3, 2, 1 and 0 for exact, substitute, complement and irrelevant respectively, with exponential gains. This is a project-specific metric. The [training script](../ai-service/tools/train_esci.py) checks SHA-256 digests for both source files. Raw marketplace rows are excluded from Git.
+The default is 17.7% above BM25 (95% bootstrap interval for the gain 0.061 to 0.068) and 13% above the previous default. The bundled LambdaMART model used to lower full-catalog quality, from 0.377 to 0.355, because it had been trained and evaluated only on short preselected lists. It now also reads the BM25 score and cosine similarity of each candidate. The previous policy sent only queries with words such as "for" or "gaming" to the cross-encoder and assumed 40 ms per product. The cross-encoder actually takes about 4 ms per product with int8 weights and 64-token inputs, so the policy now measures the cost and refines whenever the budget allows. Retrieval alone runs in about 10 ms at this size.
 
-To reproduce the model after creating the Python environment below, run from `ai-service`. This downloads roughly 1.16 GB and regenerates the bundled model.
+These are lower bounds, because products nobody graded count as irrelevant. Grades are 3, 2, 1 and 0 for exact, substitute, complement and irrelevant, with gains of 2^grade − 1. The [recorded run](../benchmarks/esci-search.json) includes both versions and all methods. Latency is in process, one query at a time, without HTTP. The same data showed parser mistakes that synthetic laptops never would. Horsepower was read as the HP brand, "Air Max 90" as a price limit, "phone case" as a filter for phones, and "sneakers" was corrected to "speakers". These are fixed and tested.
+
+To reproduce, download the two parquet files below into `ai-service/.local/esci`, start a local Qdrant on a spare port and run from `ai-service`. Embedding the catalog takes about 25 minutes on a laptop CPU and is cached in `.local/esci-eval`.
 
 ```sh
 pip install duckdb==2.0.1
@@ -33,12 +39,31 @@ for part in examples products; do
   file="shopping_queries_dataset_${part}.parquet"
   curl -fL --retry 3 "https://media.githubusercontent.com/media/amazon-science/esci-data/7916cdf6ab75a462e77f20ab40428a10923998d5/shopping_queries_dataset/$file" -o ".local/esci/$file"
 done
-python -m tools.train_esci
+python -m tools.train_esci                           # refit models/esci.txt in about 90 s
+python -m tools.evaluate_esci --port 6333 --split test
 ```
 
-Use **Debugger → LambdaMART** for a trace or set `SEARCH_RERANK=learned` to enable it for ordinary searches. [train_ranker.py](../ai-service/tools/train_ranker.py) also accepts two disjoint completed review directories and an output filename.
+## Search under load on the real catalog
+
+[These k6 runs](../benchmarks/search-load-esci.json) replay the held-out queries in order against `POST /search` over HTTP, with the Redis cache flushed first, so no answer comes from the cache. Each process uses two inference threads.
+
+| 247,190 products, closed loop | Searches/s | p50 | p95 | p99 |
+| --- | ---: | ---: | ---: | ---: |
+| Default, one process, one client | 8.8 | 115 ms | 133 ms | 154 ms |
+| Default, one process, 8 clients | 42.2 | 151 ms | 404 ms | 567 ms |
+| Default, four processes, 16 clients | 83.0 | 163 ms | 391 ms | 778 ms |
+| LambdaMART only, four processes, 16 clients | 134.0 | 117 ms | 167 ms | 191 ms |
+| Previous default, four processes, 16 clients | 105.5 | 68 ms | 337 ms | 423 ms |
+
+The cross-encoder costs throughput. When the 150 ms budget runs short, the policy refines fewer products, then none, so latency stays bounded. At 16 clients about half the searches were refined. With the previous 350 ms budget the same load reached 43.7 searches/s at 676 ms p95. Set `SEARCH_RERANK=learned` for the fastest mode, which still beats the previous default on quality (0.397 against 0.381).
+
+Autocomplete fuzzy-matched every title on each keystroke. It took 377 ms at the median and 1.2 s at p95 at this size. It now reads a word index and answers in 4 ms at the median and 7.6 ms at p95 over HTTP, and it also corrects typos.
+
+In a 300-second run with 8 clients, three catalog updates were published while traffic continued. All 10,352 searches succeeded. Resident memory rose while a second version was pinned, then stayed flat at about 3.4 GB, so there is no sign of a leak. The slowest search took 15.7 s, because every request waited for the new 247,190-product version to load. Searches now wait at most one second for a new version and otherwise use the previous one. A repeat run had a maximum of 2.5 s and again no failures.
 
 ## Retrieval at 100,000 synthetic products
+
+The sections below measure throughput on generated laptops, before the ranking changes above.
 
 The [initial run](../benchmarks/distinct-100k.json) encoded 100,000 distinct descriptions in **377.96 s**. Two edits and one deletion took **10.12 s**, wrote three points and recomputed one embedding. Three concurrent reads completed during publication.
 
@@ -70,21 +95,9 @@ The gateway rate limits search to 300 requests a minute per client by default, s
 
 [This separate workload](../benchmarks/million-bm25.json) generated one million unique combinations of attributes and processed 100 shards of 10,000 titles with global term frequencies. All five hits contained all four requested terms for each of 20 synthetic queries. Reported search times sum the work per query across shards and exclude shard construction. This experiment excludes dense vectors and the HTTP stack. Run `python -m tools.million_check` from `ai-service` to repeat it.
 
-## Quality versus latency
+## Other experiments
 
-The [evaluation](../benchmarks/quality-comparison.json) used 60 development queries over 1,724 marketplace offers. Labels came from title phrases and filter matches. The same queries informed tuning, so these scores measure agreement with that proxy. The 323 candidates in a separate local review pool still need human grades.
-
-| Method | Precision@5 | nDCG@5 | p95 |
-| --- | ---: | ---: | ---: |
-| BM25 | 0.8533 | 0.8723 | 1.60 ms |
-| Dense | 0.9100 | 0.9332 | 20.45 ms |
-| Hybrid | 0.9600 | 0.9799 | 21.69 ms |
-| Adaptive | 0.9700 | 0.9904 | 294.67 ms |
-| Always rerank | 0.9733 | 0.9929 | 657.54 ms |
-
-Always reranking gained 0.0025 nDCG@5 over adaptive ranking and more than doubled p95. Compose defaults to `SEARCH_RERANK=auto`. Set it to `0` for hybrid only or `1` to request reranking on every search.
-
-The [seller matching experiment](../benchmarks/entity-comparison.json) missed 40 of 160 true pairs, all with expanded titles. The [alternatives experiment](../benchmarks/alternatives.json) measures savings, similarity and rating across 50 seed products. Neither experiment measures real shopper satisfaction.
+The [seller matching experiment](../benchmarks/entity-comparison.json) missed 40 of 160 true pairs, all with expanded titles. The [alternatives experiment](../benchmarks/alternatives.json) measures savings, similarity and rating across 50 seed products. Neither experiment measures real shopper satisfaction. An earlier [60-query comparison](../benchmarks/quality-comparison.json) on 1,724 marketplace offers used labels from title phrases and tuned on the same queries. The ESCI evaluation above replaces it.
 
 ## Reproduce the scale workload
 
@@ -99,4 +112,4 @@ pip install -r requirements-test.txt
 OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 python -m tools.scale_check --port 6333 --size 100000 --clients 3 --runs 100 --distinct --batch 200
 ```
 
-The current script exercises the optimized implementation. The historical baseline and quality table are recorded runs. The marketplace export is excluded from Git. For a compatible indexed catalog, [evaluate.py](../ai-service/tools/evaluate.py) accepts [query and title pairs](../ai-service/tests/extended_queries.json). [prepare_review.py](../ai-service/tools/prepare_review.py) and [judgments.py](../ai-service/tools/judgments.py) support a separate blinded evaluation.
+The current script exercises the optimized implementation. The historical baseline is a recorded run. The marketplace export is excluded from Git. For a compatible indexed catalog, [evaluate.py](../ai-service/tools/evaluate.py) accepts [query and title pairs](../ai-service/tests/extended_queries.json). [prepare_review.py](../ai-service/tools/prepare_review.py) and [judgments.py](../ai-service/tools/judgments.py) support a separate blinded evaluation.
