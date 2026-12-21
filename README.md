@@ -6,6 +6,17 @@
 
 [Run locally](#run-locally) · [Decision lab](#decision-lab) · [Architecture](#architecture) · [Benchmarks](#benchmarks) · [Verification](#verification)
 
+## At a glance
+
+| | |
+| --- | --- |
+| Search at 100,000 products | 49 searches/s and p95 322 ms in one process, against 7 searches/s and 1,546 ms before profiling. Four workers reach 128 searches/s. |
+| Web client path (facet counts) | 28 searches/s, against 1.3 before. |
+| Decision lab at 100,000 offers | 156 ms, against 1.97 s. Results are checked identical to the earlier implementation on random scenarios. |
+| Ranking quality | nDCG@5 0.750 for LambdaMART against 0.725 for BM25 on 8,956 held-out Amazon ESCI queries. |
+| Tests | 108 Python (7 more need Postgres and Qdrant), 8 gateway, 11 client, a browser check of five user flows and a crash-recovery drill. |
+
+
 ## Run locally
 
 From the repository root, with Docker and Compose v2 installed, run
@@ -159,7 +170,7 @@ The web client always sends a `selection` so it can show facet counts. That path
 
 With reranking off, one process went from 7.3 to 56.1 searches/s and p95 from 1,578 ms to 271 ms. The top five IDs matched on 150 of 150 random queries, so retrieval is unchanged. With adaptive reranking 29 of those 150 lists differ. The old code usually exhausted its 350 ms budget and kept hybrid order, while the faster path reranks those queries. Randomized tests compare the vectorized filters, BM25 and facet counts with the previous implementations. Loading a 100,000-product snapshot dropped from about 12 s to about 7 s with larger scroll pages, and concurrent first requests share one load. The service now loads the models and the active snapshot at startup. Set `SEARCH_WORKERS` for more processes, and note that each pins its own snapshot, about 400 MB at 100,000 products.
 
-The k6 client ran on the same 20-thread laptop, with 14 GiB of RAM shared with a desktop session. Absolute numbers will differ on other hardware. Only the search path was loaded. A decision request still scans the whole category in Python and took about 0.9 s at 100,000 offers, against the 14 ms median measured on 2,715.
+The k6 client ran on the same 20-thread laptop, with 14 GiB of RAM shared with a desktop session. Absolute numbers will differ on other hardware. Only the search path was loaded. A decision request at 100,000 offers takes about 156 ms against 1.97 s for the earlier per-product implementation ([recorded run](benchmarks/decisions-100k.json), outputs checked equal). On the 2,715-offer historical catalog its median fell from 10.4 ms to 1.8 ms. Autocomplete still fuzzy-matches every title on one thread and takes roughly 80–150 ms per keystroke at 100,000 distinct titles when there is no prefix match.
 
 ### One million products, lexical retrieval only
 

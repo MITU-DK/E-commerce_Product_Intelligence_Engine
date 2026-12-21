@@ -1,0 +1,33 @@
+{
+  "offers": 100000,
+  "runs": 5,
+  "results": [
+    {
+      "price_limit": 50000,
+      "weight_limit": 1300,
+      "feasible": 66725,
+      "frontier": 6,
+      "relaxations": 7,
+      "reference_median_ms": 1972.46,
+      "vectorized_median_ms": 156.23
+    },
+    {
+      "price_limit": 70000,
+      "weight_limit": 1500,
+      "feasible": 66725,
+      "frontier": 6,
+      "relaxations": 7,
+      "reference_median_ms": 1972.66,
+      "vectorized_median_ms": 156.02
+    },
+    {
+      "price_limit": 40000,
+      "weight_limit": 1100,
+      "feasible": 66725,
+      "frontier": 6,
+      "relaxations": 7,
+      "reference_median_ms": 1904.09,
+      "vectorized_median_ms": 157.63
+    }
+  ]
+}
