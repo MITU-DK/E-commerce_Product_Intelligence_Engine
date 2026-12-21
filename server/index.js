@@ -6,4 +6,4 @@ import { app } from './app.js';
 const port = process.env.PORT || 5000;
 await configure();
 await initialize();
-app.listen(port, () => console.log(`Catalog gateway listening on port ${port}`));
+app.listen(port, () => console.log(`Facet gateway listening on port ${port}`));

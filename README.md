@@ -1,4 +1,4 @@
-# Facet · E-commerce Product Intelligence Engine
+# Facet
 
 **What would I have to change to find a laptop that fits?** Facet combines keyword and semantic search with an interactive decision lab. Lock the requirements that matter, see what ruled products out and test how a different budget or weight limit changes the shortlist. Developers can replay retrieval and ranking in the search debugger.
 

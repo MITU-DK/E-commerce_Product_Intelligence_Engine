@@ -2,7 +2,7 @@ from services.telemetry import attach
 from fastapi import FastAPI
 from routers import health, ingest, embed, search, query, compare, recommendations
 
-app = FastAPI(title="E-commerce Product Intelligence AI Service")
+app = FastAPI(title="Facet")
 
 
 # Register routers
