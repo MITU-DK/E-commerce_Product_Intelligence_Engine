@@ -7,7 +7,8 @@ import time
 
 from services.query_plan import constraints
 from services.ranking import matches
-from services.vector_service import active_snapshot, encoder
+from services.qdrant_store import encoder
+from services.snapshot import active_snapshot
 
 
 def replay(index, clients=3, runs=100):

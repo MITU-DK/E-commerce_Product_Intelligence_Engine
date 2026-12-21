@@ -6,7 +6,8 @@ import time
 
 from config import CATALOG_PATH
 from services.catalog_store import CatalogConflict, load_catalog, postgres_catalog
-from services.vector_service import current, database, publish_products
+from services.catalog_index import publish_products
+from services.qdrant_store import current, database
 
 
 def worker(store):

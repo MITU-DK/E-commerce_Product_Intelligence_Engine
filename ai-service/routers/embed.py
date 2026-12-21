@@ -4,7 +4,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from services.catalog_store import CatalogConflict
-from services.vector_service import process_and_upsert_embeddings
+from services.catalog_index import process_and_upsert_embeddings
 
 router = APIRouter()
 

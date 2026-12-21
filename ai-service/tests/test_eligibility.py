@@ -103,7 +103,7 @@ def test_integer_ids_break_ties_numerically():
 def test_concurrent_first_requests_build_one_snapshot(monkeypatch):
     import threading
     import time
-    from services import vector_service as vs
+    from services import qdrant_store as store, snapshot as snapshots
 
     built = []
 
@@ -112,17 +112,17 @@ def test_concurrent_first_requests_build_one_snapshot(monkeypatch):
             time.sleep(.2)
             built.append(name)
 
-    monkeypatch.setattr(vs, "Snapshot", Slow)
-    monkeypatch.setattr(vs, "database", lambda: None)
-    vs.clear_snapshots()
+    monkeypatch.setattr(snapshots, "Snapshot", Slow)
+    monkeypatch.setattr(store, "database", lambda: None)
+    snapshots.clear_snapshots()
     results = []
-    threads = [threading.Thread(target=lambda: results.append(vs.snapshot("v1"))) for _ in range(12)]
+    threads = [threading.Thread(target=lambda: results.append(snapshots.snapshot("v1"))) for _ in range(12)]
     for t in threads:
         t.start()
     for t in threads:
         t.join()
     assert built == ["v1"] and len({id(r) for r in results}) == 1
-    vs.clear_snapshots()
+    snapshots.clear_snapshots()
 
 
 def legacy_refine(products, filters, selected):

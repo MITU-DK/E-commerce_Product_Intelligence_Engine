@@ -5,7 +5,8 @@ from pathlib import Path
 
 from judgments import export_pool
 from services.query_plan import interpret
-from services.vector_service import active_snapshot, reranker
+from services.qdrant_store import reranker
+from services.snapshot import active_snapshot
 from services.search_trace import SearchTrace
 
 

@@ -13,7 +13,8 @@ from services.search_trace import SearchTrace
 from services.llm_service import generate_bulk_explanations, parse_query_with_llm
 from services.ranking import digest
 from services.query_plan import interpret
-from services.vector_service import DenseUnavailable, active_snapshot, reranker
+from services.qdrant_store import reranker
+from services.snapshot import DenseUnavailable, active_snapshot
 
 router = APIRouter()
 

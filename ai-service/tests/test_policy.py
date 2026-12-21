@@ -1,7 +1,7 @@
 from time import perf_counter
 
 from services.ranking_policy import RankingPolicy
-from services.vector_service import Snapshot
+from services.snapshot import Snapshot
 
 
 class Model:

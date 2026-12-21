@@ -2,14 +2,15 @@ import pytest
 from fastapi.testclient import TestClient
 
 from main import app
-from services import parser_service, vector_service, llm_service, catalog_store
+import config
+from services import parser_service, qdrant_store as store, llm_service, catalog_store
 
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     path = tmp_path / "current_catalog.json"
     monkeypatch.setattr(parser_service, "CATALOG_PATH", path)
-    monkeypatch.setattr(vector_service.config, "CATALOG_PATH", path)
+    monkeypatch.setattr(config, "CATALOG_PATH", path)
     monkeypatch.setattr(llm_service, "_client", None)
     with TestClient(app) as client:
         yield client
@@ -21,7 +22,7 @@ def test_stale_upload_never_reaches_encoder(client, monkeypatch):
     a = upload("First").json()
     b = upload("Second").json()
     assert a["revision"] != b["revision"]
-    monkeypatch.setattr(vector_service, "database", lambda: pytest.fail("Accessed the database"))
+    monkeypatch.setattr(store, "database", lambda: pytest.fail("Accessed the database"))
     assert client.post("/embed", json={"revision": a["revision"]}).status_code == 409
     assert client.post("/embed", json={"revision": "invalid"}).status_code == 422
     with catalog_store.catalog_writer(parser_service.CATALOG_PATH):

@@ -12,7 +12,8 @@ import uuid
 from unittest.mock import patch
 
 from qdrant_client import QdrantClient, models as m
-from services import vector_service as vs
+import config
+from services import catalog_index, qdrant_store as store, ranking, snapshot as snapshots
 from services.ranking import constraints, matches
 
 
@@ -53,7 +54,7 @@ def distinct_catalog(size):
 class OfferEncoder:
     """Synthetic offers with repeated descriptions. Only encode distinct catalog text."""
     def __init__(self, model, rows):
-        texts = sorted({vs.document(row) for row in rows})
+        texts = sorted({ranking.document(row) for row in rows})
         self.model = model
         self.vectors = dict(zip(texts, model.encode(texts, show_progress_bar=False), strict=True))
 
@@ -66,8 +67,8 @@ class OfferEncoder:
 def run(db, size, runs, clients=1, repeated=False, distinct=False):
     rows = list(distinct_catalog(size) if distinct else sample(size))
     if distinct:
-        assert len({vs.document(row) for row in rows}) == size
-    model = vs.encoder()
+        assert len({ranking.document(row) for row in rows}) == size
+    model = store.encoder()
     model.encode(["warmup"])
     start = time.perf_counter()
     builder = model
@@ -75,9 +76,9 @@ def run(db, size, runs, clients=1, repeated=False, distinct=False):
         for row in rows:
             row["name"] = row["name"].replace(" " + row["id"] + " ", " ")
         builder = OfferEncoder(model, rows)
-    initial = vs.publish(db, rows, builder)
+    initial = catalog_index.publish(db, rows, builder)
     seconds = time.perf_counter() - start
-    old = vs.Snapshot(db, initial["collection"])
+    old = snapshots.Snapshot(db, initial["collection"])
     original = rows[0]["price"]
     rows[0]["price"] += 1
     rows[1]["name"] += " OLED"
@@ -95,17 +96,17 @@ def run(db, size, runs, clients=1, repeated=False, distinct=False):
     with ThreadPoolExecutor(max_workers=clients) as executor:
         start = time.perf_counter()
         pending = [executor.submit(search, old, i) for i in range(clients)]
-        update = vs.publish(db, rows, model)
+        update = catalog_index.publish(db, rows, model)
         delta_seconds = time.perf_counter() - start
         for task in pending:
             task.result()
         assert update["written"] == 3 and update["embedded"] == 1 and update["removed"] == 1
-        assert old.products[vs.normalize(rows[0])["product_id"]]["price"] == original
+        assert old.products[ranking.normalize(rows[0])["product_id"]]["price"] == original
         assert len(old.products) == size
         del old
-        index = vs.Snapshot(db, update["collection"])
+        index = snapshots.Snapshot(db, update["collection"])
         assert len(index.products) == size - 1
-        assert index.products[vs.normalize(rows[0])["product_id"]]["price"] == original + 1
+        assert index.products[ranking.normalize(rows[0])["product_id"]]["price"] == original + 1
         assert {p["id"] for p in index.products.values()} == {r["id"] for r in rows}
         start = time.perf_counter()
         times = sorted(executor.map(lambda i: search(index, i), range(runs)))
@@ -128,22 +129,22 @@ if __name__ == "__main__":
     mode = cli.add_mutually_exclusive_group()
     mode.add_argument("--repeated-offers", action="store_true")
     mode.add_argument("--distinct", action="store_true")
-    cli.add_argument("--batch", type=int, default=vs.BATCH)
+    cli.add_argument("--batch", type=int, default=catalog_index.BATCH)
     args = cli.parse_args()
     if not 1 <= args.batch <= 500:
         cli.error("Batch size must be between 1 and 500")
-    vs.BATCH = args.batch
+    catalog_index.BATCH = args.batch
     if args.size < 1000 or args.runs < 1:
         cli.error("Use at least 1,000 products and a positive query count")
     namespace = "bench_" + uuid.uuid4().hex
     db = QdrantClient(host="127.0.0.1", port=args.port, timeout=60)
-    with patch.object(vs.config, "COLLECTION_NAME", namespace), patch.object(vs, "ALIAS", namespace + "_active"):
+    with patch.object(config, "COLLECTION_NAME", namespace), patch.object(store, "ALIAS", namespace + "_active"):
         try:
             print(json.dumps(run(db, args.size, args.runs, args.clients, args.repeated_offers, args.distinct), indent=2))
         finally:
-            if vs.current(db):
+            if store.current(db):
                 db.update_collection_aliases(change_aliases_operations=[
-                    m.DeleteAliasOperation(delete_alias=m.DeleteAlias(alias_name=vs.ALIAS))])
+                    m.DeleteAliasOperation(delete_alias=m.DeleteAlias(alias_name=store.ALIAS))])
             for collection in db.get_collections().collections:
                 if collection.name.startswith(namespace + "_v_"):
                     db.delete_collection(collection.name)

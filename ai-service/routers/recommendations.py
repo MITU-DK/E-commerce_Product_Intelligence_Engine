@@ -4,7 +4,7 @@ from pydantic import BaseModel, Field
 
 from services.query_plan import constraints
 from services.recommendations import recommend
-from services.vector_service import active_snapshot
+from services.snapshot import active_snapshot
 
 router = APIRouter()
 

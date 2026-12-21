@@ -6,7 +6,8 @@ import uvicorn
 
 from services.catalog_store import postgres_catalog
 from services.parser_service import parse_and_save_catalog
-from services.vector_service import encoder, publish_products
+from services.catalog_index import publish_products
+from services.qdrant_store import encoder
 
 
 def prepare():

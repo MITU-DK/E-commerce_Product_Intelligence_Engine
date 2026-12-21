@@ -8,7 +8,8 @@ from time import perf_counter
 from services.query_plan import interpret
 from services.ranking_policy import RankingPolicy
 from services.ranking import matches
-from services.vector_service import active_snapshot, encoder, reranker
+from services.qdrant_store import encoder, reranker
+from services.snapshot import active_snapshot
 
 # Query, required phrase in product title. No LLM or paid requests.
 CASES = [

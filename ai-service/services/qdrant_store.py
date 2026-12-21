@@ -1,0 +1,44 @@
+"""Qdrant and model clients, plus the alias that points at the active catalog version."""
+import os
+from functools import lru_cache
+
+from qdrant_client import QdrantClient
+
+import config
+
+ALIAS = config.COLLECTION_NAME + "_active"
+SCROLL_PAGE = 1000
+
+
+@lru_cache(maxsize=1)
+def database():
+    if config.QDRANT_URL and config.QDRANT_API_KEY:
+        return QdrantClient(url=config.QDRANT_URL, api_key=config.QDRANT_API_KEY, timeout=60)
+    return QdrantClient(host=config.QDRANT_HOST, port=config.QDRANT_PORT, timeout=60)
+
+
+@lru_cache(maxsize=1)
+def encoder():
+    from sentence_transformers import SentenceTransformer
+    root = os.getenv("MODEL_DIR")
+    return SentenceTransformer(os.path.join(root, "encoder") if root else config.EMBEDDING_MODEL_NAME)
+
+
+@lru_cache(maxsize=1)
+def reranker():
+    from sentence_transformers import CrossEncoder
+    root = os.getenv("MODEL_DIR")
+    return CrossEncoder(os.path.join(root, "reranker") if root else "cross-encoder/ms-marco-MiniLM-L-6-v2")
+
+
+def current(db):
+    return next((a.collection_name for a in db.get_aliases().aliases if a.alias_name == ALIAS), None)
+
+
+def records(db, name):
+    offset = None
+    while True:
+        items, offset = db.scroll(name, limit=SCROLL_PAGE, offset=offset, with_payload=True, with_vectors=False)
+        yield from items
+        if offset is None:
+            return

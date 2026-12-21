@@ -2,7 +2,7 @@
 from config import CATALOG_PATH, CATALOG_DATABASE_URL
 from services.catalog_store import load_catalog, stage_catalog
 from services.ranking import catalog_metadata, digest
-from services.vector_service import process_and_upsert_embeddings
+from services.catalog_index import process_and_upsert_embeddings
 
 
 def migrate():

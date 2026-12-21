@@ -11,7 +11,8 @@ from qdrant_client import QdrantClient, models
 
 import config
 from main import app
-from services import llm_service, search_metrics, vector_service as vs
+import config
+from services import catalog_index, llm_service, qdrant_store as store, search_metrics, snapshot as snapshots
 
 
 def test_parallel_reads_with_unavailable_cache(monkeypatch):
@@ -24,18 +25,18 @@ def test_parallel_reads_with_unavailable_cache(monkeypatch):
     monkeypatch.setattr(config, "COLLECTION_NAME", name)
     monkeypatch.setattr(config, "CATALOG_DATABASE_URL", url)
     monkeypatch.setattr(config, "CATALOG_MODE", "postgres")
-    monkeypatch.setattr(vs, "ALIAS", name + "_active")
-    monkeypatch.setattr(vs, "database", lambda: db)
+    monkeypatch.setattr(store, "ALIAS", name + "_active")
+    monkeypatch.setattr(store, "database", lambda: db)
     monkeypatch.setattr(llm_service, "_client", None)
     monkeypatch.setenv("SEARCH_RERANK", "0")
     monkeypatch.setenv("SEARCH_REDIS_URL", "redis://127.0.0.1:1/0")
     search_metrics.client.cache_clear()
-    store = vs.postgres_catalog()
-    store.initialize()
+    catalog = catalog_index.postgres_catalog()
+    catalog.initialize()
     published = Event()
     entered = Event()
     release = Event()
-    original = vs.publish_products
+    original = catalog_index.publish_products
 
     def delayed(rows):
         entered.set()
@@ -63,9 +64,9 @@ def test_parallel_reads_with_unavailable_cache(monkeypatch):
                 assert len(prices) == 1
                 return body["version"], prices.pop()
 
-            first = store.process(original, upload(41000))
+            first = catalog.process(original, upload(41000))
             second = upload(42000)
-            task = pool.submit(store.process, delayed, second)
+            task = pool.submit(catalog.process, delayed, second)
             assert entered.wait(10)
             before = list(pool.map(search, range(8)))
             release.set()
@@ -81,11 +82,11 @@ def test_parallel_reads_with_unavailable_cache(monkeypatch):
             assert api.get("/search/stats").json()["process_cache_errors"] >= 100
     finally:
         release.set()
-        vs.clear_snapshots()
+        snapshots.clear_snapshots()
         search_metrics.client.cache_clear()
-        if vs.current(db):
+        if store.current(db):
             db.update_collection_aliases(change_aliases_operations=[
-                models.DeleteAliasOperation(delete_alias=models.DeleteAlias(alias_name=vs.ALIAS))])
+                models.DeleteAliasOperation(delete_alias=models.DeleteAlias(alias_name=store.ALIAS))])
         for c in db.get_collections().collections:
             if c.name.startswith(name + "_v_"):
                 db.delete_collection(c.name)

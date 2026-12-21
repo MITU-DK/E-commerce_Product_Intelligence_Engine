@@ -4,7 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 from qdrant_client import QdrantClient
 
-from services import parser_service, vector_service as vs, search_metrics
+from services import catalog_index, parser_service, qdrant_store as store, search_metrics, snapshot as snapshots
 from services.ranking import BM25, constraints, fuse, matches, normalize, point_id
 from main import app
 
@@ -74,21 +74,21 @@ def test_bm25_and_fusion():
 
 def test_snapshot_reuse_changes_deletes_and_failed_publish(db):
     rows = [PRODUCT, dict(PRODUCT, id="b"), dict(PRODUCT, id="c")]
-    first = vs.publish(db, rows, Encoder())
+    first = catalog_index.publish(db, rows, Encoder())
     assert first["indexed"] == first["embedded"] == 3
-    assert vs.publish(db, rows[::-1], Encoder())["embedded"] == 0
+    assert catalog_index.publish(db, rows[::-1], Encoder())["embedded"] == 0
     updated = [dict(PRODUCT, price=22000), dict(PRODUCT, id="b", name="HP Victus")]
-    second = vs.publish(db, updated, Encoder())
+    second = catalog_index.publish(db, updated, Encoder())
     assert second["reused"] == second["embedded"] == 1
     assert second["collection"] != first["collection"]
-    assert db.count(vs.current(db)).count == 2
+    assert db.count(store.current(db)).count == 2
     class Broken:
         def encode(self, *args, **kwargs):
             raise RuntimeError("interrupted")
     with pytest.raises(RuntimeError):
-        vs.publish(db, [dict(PRODUCT, name="HP Z")], Broken())
-    assert vs.current(db) == second["collection"]
-    s = vs.Snapshot(db, vs.current(db))
+        catalog_index.publish(db, [dict(PRODUCT, name="HP Z")], Broken())
+    assert store.current(db) == second["collection"]
+    s = snapshots.Snapshot(db, store.current(db))
     assert len(s.retrieve("hp", {"max_price": 23000}, 5, model=Encoder())) == 1
     assert s.retrieve("hp", {"max_price": 1}, 5, model=Encoder()) == []
 
@@ -101,9 +101,9 @@ def test_search_endpoint_and_cache(db, monkeypatch):
     monkeypatch.setattr(search, "parse_query_with_llm", lambda q: {})
     monkeypatch.setattr(search, "generate_bulk_explanations", lambda q, p: {})
     monkeypatch.setenv("SEARCH_RERANK", "0")
-    monkeypatch.setattr(vs, "database", lambda: db)
-    monkeypatch.setattr(vs, "encoder", Encoder)
-    vs.publish(db, [PRODUCT], Encoder())
+    monkeypatch.setattr(store, "database", lambda: db)
+    monkeypatch.setattr(store, "encoder", Encoder)
+    catalog_index.publish(db, [PRODUCT], Encoder())
     with TestClient(app) as client:
         def get(query):
             response = client.post("/search", json={"query": query})
@@ -112,7 +112,7 @@ def test_search_endpoint_and_cache(db, monkeypatch):
         assert get("HP under 5k")["count"] == 0
         assert not get("HP Pavilion")["cache_hit"]
         assert get("HP Pavilion")["cache_hit"]
-        vs.publish(db, [dict(PRODUCT, price=1)], Encoder())
+        catalog_index.publish(db, [dict(PRODUCT, price=1)], Encoder())
         assert get("HP under 5k")["count"] == 1
         assert client.post("/search", json={"query": "x", "top_k": 9999}).status_code == 422
         assert client.get("/search/stats").json()["cache_hits"] >= 1
@@ -157,8 +157,8 @@ def test_multi_category_import_retains_latest_observation(tmp_path):
 
 
 def test_reranking_reorders_eligible_candidates(db):
-    vs.publish(db, [PRODUCT, dict(PRODUCT, id="b", name="HP Laptop")], Encoder())
-    s = vs.Snapshot(db, vs.current(db))
+    catalog_index.publish(db, [PRODUCT, dict(PRODUCT, id="b", name="HP Laptop")], Encoder())
+    s = snapshots.Snapshot(db, store.current(db))
     class Ranker:
         def predict(self, pairs):
             return [1 if "Pavilion" in text else 2 for _, text in pairs]
@@ -168,36 +168,36 @@ def test_reranking_reorders_eligible_candidates(db):
 
 def test_delta_chain_pinned_reads_deletes_reinsert_and_compaction(db):
     rows = [dict(PRODUCT, id=str(i), name=f"Model {i}") for i in range(10)]
-    first = vs.publish(db, rows, Encoder())
-    old = vs.Snapshot(db, first["collection"])
+    first = catalog_index.publish(db, rows, Encoder())
+    old = snapshots.Snapshot(db, first["collection"])
     removed = rows.pop()
     rows[0]["price"] = 22000
-    result = vs.publish(db, rows, Encoder())
+    result = catalog_index.publish(db, rows, Encoder())
     assert result["mode"] == "delta" and result["written"] == 2 and result["embedded"] == 0
-    assert db.count(vs.current(db)).count == 2
+    assert db.count(store.current(db)).count == 2
     assert len(old.retrieve("Model", {}, 10, model=Encoder())) == 10
     assert not old.retrieve("Model", {"max_price": 23000}, 10, model=Encoder())
-    new = vs.Snapshot(db, vs.current(db))
+    new = snapshots.Snapshot(db, store.current(db))
     hits = new.retrieve("Model", {}, 10, model=Encoder())
     assert len(hits) == 9 and all(p["id"] != removed["id"] for p in hits)
     assert new.retrieve("Model", {"max_price": 23000}, 10, model=Encoder())[0]["price"] == 22000
     rows.append(removed)
-    assert vs.publish(db, rows, Encoder())["written"] == 1
+    assert catalog_index.publish(db, rows, Encoder())["written"] == 1
     for price in range(3):
         rows[0]["price"] += 1
-        result = vs.publish(db, rows, Encoder())
+        result = catalog_index.publish(db, rows, Encoder())
     assert result["mode"] == "full" and result["embedded"] == 0
-    assert len(vs.Snapshot(db, vs.current(db)).products) == 10
+    assert len(snapshots.Snapshot(db, store.current(db)).products) == 10
     assert len(new.retrieve("Model", {}, 10, model=Encoder())) == 9
 
 
 def test_delete_only_delta_and_unchanged_publish(db):
     rows = [dict(PRODUCT, id=str(i)) for i in range(5)]
-    vs.publish(db, rows, Encoder())
-    result = vs.publish(db, rows[1:], Encoder())
+    catalog_index.publish(db, rows, Encoder())
+    result = catalog_index.publish(db, rows[1:], Encoder())
     assert result["written"] == result["removed"] == 1
-    assert vs.publish(db, rows[1:], Encoder())["written"] == 0
-    assert len(vs.Snapshot(db, vs.current(db)).retrieve("hp", {}, 5, model=Encoder())) == 4
+    assert catalog_index.publish(db, rows[1:], Encoder())["written"] == 0
+    assert len(snapshots.Snapshot(db, store.current(db)).retrieve("hp", {}, 5, model=Encoder())) == 4
 
 
 def test_analytics_window_and_percentiles(monkeypatch):
@@ -275,10 +275,10 @@ def test_debug_trace_matches_shared_retrieval(db, monkeypatch):
 
     rows = [PRODUCT, dict(PRODUCT, id="b", name="HP Laptop"),
             dict(PRODUCT, id="c", price=55000), dict(PRODUCT, id="d", brand="Dell", price=65000)]
-    result = vs.publish(db, rows, Encoder())
-    index = vs.Snapshot(db, result["collection"])
+    result = catalog_index.publish(db, rows, Encoder())
+    index = snapshots.Snapshot(db, result["collection"])
     monkeypatch.setattr(search, "active_snapshot", lambda: index)
-    monkeypatch.setattr(vs, "encoder", Encoder)
+    monkeypatch.setattr(store, "encoder", Encoder)
     monkeypatch.setattr(search, "reranker", Reverse)
     def forbidden(*args):
         pytest.fail("Debug runs must stay local and uncached")
@@ -314,14 +314,14 @@ def test_debug_trace_matches_shared_retrieval(db, monkeypatch):
 
 def test_degraded_keyword_search_never_cached(db, monkeypatch):
     from routers import search
-    vs.publish(db, [PRODUCT, dict(PRODUCT, id="b", price=60000)], Encoder())
-    index = vs.Snapshot(db, vs.current(db))
+    catalog_index.publish(db, [PRODUCT, dict(PRODUCT, id="b", price=60000)], Encoder())
+    index = snapshots.Snapshot(db, store.current(db))
     monkeypatch.setattr(search, "active_snapshot", lambda: index)
     monkeypatch.setattr(search, "parse_query_with_llm", lambda q: {})
     monkeypatch.setattr(search, "generate_bulk_explanations", lambda q, p: {})
     monkeypatch.setattr(search_metrics, "read", lambda key: None)
     monkeypatch.setattr(search_metrics, "save", lambda *args: pytest.fail("Cached degraded results"))
-    monkeypatch.setattr(vs, "encoder", Encoder)
+    monkeypatch.setattr(store, "encoder", Encoder)
     def unavailable(*args):
         raise TimeoutError
     monkeypatch.setattr(index, "neighbors", unavailable)
@@ -340,9 +340,9 @@ def test_recommendations_reject_stale_and_respect_constraints(db, monkeypatch):
             dict(PRODUCT, id="b", price=48000), dict(PRODUCT, id="c", price=52000),
             dict(PRODUCT, id="d", price=40000, category="phone"),
             dict(PRODUCT, id="e", price=41000, brand="Dell")]
-    vs.publish(db, rows, Encoder())
-    latest = vs.publish(db, [dict(seed, price=51000)] + rows[1:], Encoder())
-    index = vs.Snapshot(db, latest["collection"])
+    catalog_index.publish(db, rows, Encoder())
+    latest = catalog_index.publish(db, [dict(seed, price=51000)] + rows[1:], Encoder())
+    index = snapshots.Snapshot(db, latest["collection"])
     monkeypatch.setattr(recommendations, "active_snapshot", lambda: index)
     client = TestClient(app)
     body = {"version": index.name, "product_id": point_id(seed), "query": "Laptop except Dell"}
@@ -357,8 +357,8 @@ def test_recommendations_reject_stale_and_respect_constraints(db, monkeypatch):
 
 def test_catalog_overview(db, monkeypatch):
     from routers import search
-    vs.publish(db, [PRODUCT, dict(PRODUCT, id="b")], Encoder())
-    index = vs.Snapshot(db, vs.current(db))
+    catalog_index.publish(db, [PRODUCT, dict(PRODUCT, id="b")], Encoder())
+    index = snapshots.Snapshot(db, store.current(db))
     monkeypatch.setattr(search, "active_snapshot", lambda: index)
     report = TestClient(app).get("/catalog/overview").json()
     assert report["count"] == 2 and report["categories"] == [{"name": "Laptop", "count": 2}]
@@ -367,9 +367,9 @@ def test_catalog_overview(db, monkeypatch):
 def test_fast_filter_path_matches_trace_across_layers(db):
     from services.search_trace import SearchTrace
     rows = [dict(PRODUCT, id=str(i), brand="Dell" if i < 3 else "HP") for i in range(12)]
-    vs.publish(db, rows, Encoder())
-    vs.publish(db, [dict(rows[0], brand="HP")] + rows[2:], Encoder())
-    index = vs.Snapshot(db, vs.current(db))
+    catalog_index.publish(db, rows, Encoder())
+    catalog_index.publish(db, [dict(rows[0], brand="HP")] + rows[2:], Encoder())
+    index = snapshots.Snapshot(db, store.current(db))
     for text in ["laptop", "Dell laptop", "HP laptop", "HP under 51000", "laptop except Dell", "tablet"]:
         results = index.retrieve(text, constraints(text), 20, model=Encoder())
         assert results == index.retrieve(text, constraints(text), 20, model=Encoder(), trace=SearchTrace())
@@ -379,15 +379,15 @@ def test_fast_filter_path_matches_trace_across_layers(db):
 
 def test_malformed_cache_and_model_failure(db, monkeypatch):
     from routers import search
-    vs.publish(db, [PRODUCT], Encoder())
-    index = vs.Snapshot(db, vs.current(db))
+    catalog_index.publish(db, [PRODUCT], Encoder())
+    index = snapshots.Snapshot(db, store.current(db))
     monkeypatch.setattr(search, "active_snapshot", lambda: index)
     monkeypatch.setattr(search, "parse_query_with_llm", lambda q: {})
     monkeypatch.setattr(search, "generate_bulk_explanations", lambda q, rows: {})
     monkeypatch.setattr(search_metrics, "read", lambda key: {"results": ["invalid"]})
     def offline():
         raise OSError("model unavailable")
-    monkeypatch.setattr(vs, "encoder", offline)
+    monkeypatch.setattr(store, "encoder", offline)
     result = TestClient(app).post("/search", json={"query": "laptop under 60k"}).json()
     assert result["ranking"] == "keyword" and not result["cache_hit"]
     assert result["count"] == 1
@@ -396,8 +396,8 @@ def test_browse_pages_and_category_totals(db, monkeypatch):
     from routers import search
     rows = [dict(PRODUCT, id=f"demo-{i:02}") for i in range(14)]
     rows[-1]["category"] = "Phone"
-    vs.publish(db, rows, Encoder())
-    index = vs.Snapshot(db, vs.current(db))
+    catalog_index.publish(db, rows, Encoder())
+    index = snapshots.Snapshot(db, store.current(db))
     monkeypatch.setattr(search, "active_snapshot", lambda: index)
     client = TestClient(app)
     first = client.get("/catalog/overview").json()
@@ -410,8 +410,8 @@ def test_browse_pages_and_category_totals(db, monkeypatch):
 
 def test_decision_snapshot_guard_and_exact_panel(db, monkeypatch):
     from routers import search
-    vs.publish(db, [dict(PRODUCT, description="14-inch OLED laptop")], Encoder())
-    index = vs.Snapshot(db, vs.current(db))
+    catalog_index.publish(db, [dict(PRODUCT, description="14-inch OLED laptop")], Encoder())
+    index = snapshots.Snapshot(db, store.current(db))
     monkeypatch.setattr(search, "active_snapshot", lambda: index)
     client = TestClient(app)
     request = dict(category="laptop", goals={"display": dict(op="eq", target="OLED", locked=True)})

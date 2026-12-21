@@ -10,12 +10,12 @@ from routers import health, ingest, embed, search, query, compare, recommendatio
 
 def warm():
     """Pay model and snapshot load costs before the first shopper does. Never blocks or fails startup."""
-    from services import vector_service as vs
+    from services import qdrant_store as store, snapshot
     try:
-        vs.encoder().encode(["warm up"], show_progress_bar=False)
+        store.encoder().encode(["warm up"], show_progress_bar=False)
         if os.getenv("SEARCH_RERANK", "0") in ("auto", "1"):
-            vs.reranker().predict([("warm up", "warm up")])
-        vs.active_snapshot()
+            store.reranker().predict([("warm up", "warm up")])
+        snapshot.active_snapshot()
     except LookupError:
         pass  # An empty installation has nothing to load yet.
     except Exception:
