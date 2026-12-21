@@ -1,6 +1,8 @@
 """The vectorized paths must agree with the reference implementations on every product."""
 import math
 import random
+import threading
+import time
 from collections import Counter, defaultdict
 from heapq import nsmallest
 
@@ -101,8 +103,6 @@ def test_integer_ids_break_ties_numerically():
 
 
 def test_concurrent_first_requests_build_one_snapshot(monkeypatch):
-    import threading
-    import time
     from services.catalog import qdrant_store as store
     from services.search import snapshot as snapshots
 
@@ -169,3 +169,34 @@ def test_vectorized_refine_matches_legacy(seed):
         want_facets, want_total = legacy_refine(products, filters, selection)
         assert (facets, total) == (want_facets, want_total), (filters, selection)
         assert [list(v) for v in facets.values()] == [list(v) for v in want_facets.values()]
+
+
+def test_searches_keep_the_previous_version_while_a_large_one_loads(monkeypatch):
+    from services.search import snapshot as snapshots
+    active, release, loads = ["v1"], threading.Event(), []
+
+    class Loaded:
+        def __init__(self, db, name):
+            loads.append(name)
+            if name == "v2":
+                release.wait(5)
+            if name == "broken":
+                raise ConnectionError
+            self.name = name
+
+    monkeypatch.setattr(snapshots, "Snapshot", Loaded)
+    monkeypatch.setattr(snapshots, "GRACE_SECONDS", .05)
+    monkeypatch.setattr(snapshots.store, "database", lambda: None)
+    monkeypatch.setattr(snapshots.store, "current", lambda db: active[0])
+    assert snapshots.active_snapshot().name == "v1"
+    active[0] = "v2"
+    assert [snapshots.active_snapshot().name for _ in range(5)] == ["v1"] * 5
+    loader = snapshots._refreshing["v2"][0]
+    release.set()
+    loader.join(5)
+    assert snapshots.active_snapshot().name == "v2" and loads == ["v1", "v2"]
+    active[0] = "broken"  # A failed load never takes search down, and the next request retries it.
+    assert snapshots.active_snapshot().name == "v2"
+    active[0] = "v3"
+    snapshots.GRACE_SECONDS = 5
+    assert snapshots.active_snapshot().name == "v3"  # A quick load is visible to the first request.

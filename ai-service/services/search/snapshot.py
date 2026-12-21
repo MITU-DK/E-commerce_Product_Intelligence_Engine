@@ -1,7 +1,9 @@
 """Read one pinned catalog version: filters, lexical and dense retrieval, fusion and reranking."""
+import logging
 import math
 from collections import OrderedDict, defaultdict
-from threading import Lock
+from threading import Lock, Thread
+from time import monotonic
 
 from qdrant_client import models as m
 
@@ -178,7 +180,9 @@ class Snapshot:
 _snapshots = OrderedDict()
 _snapshot_lock = Lock()
 _loading = {}
+_refreshing = {}
 KEPT_SNAPSHOTS = 2
+GRACE_SECONDS = 1
 
 
 def snapshot(name):
@@ -206,9 +210,36 @@ def clear_snapshots():
         _snapshots.clear()
 
 
+def _refresh(name):
+    try:
+        snapshot(name)
+    except Exception:
+        logging.exception("Could not load catalog version %s; still serving the previous one", name)
+    finally:
+        with _snapshot_lock:
+            _refreshing.pop(name, None)
+
+
 def active_snapshot():
+    """The active version, or the previous one while a new version is still loading.
+
+    Loading a large catalog takes many seconds. Searches wait at most GRACE_SECONDS for it, counted from the
+    start of the load, so small catalogs appear at once and large ones never stall traffic.
+    """
     name = store.current(store.database())
     if not name:
         raise LookupError("Publish a catalog before searching")
-    return snapshot(name)
-
+    with _snapshot_lock:
+        previous = next(reversed(_snapshots.values()), None)
+        if previous is not None and name not in _snapshots:
+            if name not in _refreshing:
+                _refreshing[name] = Thread(target=_refresh, args=(name,), daemon=True), monotonic() + GRACE_SECONDS
+                _refreshing[name][0].start()
+            loader, deadline = _refreshing[name]
+        else:
+            loader = None
+    if loader is None:
+        return snapshot(name)
+    loader.join(max(0, deadline - monotonic()))
+    with _snapshot_lock:
+        return _snapshots.get(name, previous)

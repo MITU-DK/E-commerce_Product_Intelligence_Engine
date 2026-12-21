@@ -10,6 +10,12 @@ def isolated_metrics(tmp_path, monkeypatch):
     monkeypatch.setenv("SEARCH_METRICS_PATH", str(tmp_path / "metrics.sqlite3"))
 
 
+@pytest.fixture(autouse=True)
+def no_loaded_catalog():
+    from services.search import snapshot
+    snapshot.clear_snapshots()
+
+
 @pytest.fixture
 def catalog_db(monkeypatch):
     """A catalog in a disposable PostgreSQL database with its own namespace. Skips without one."""
