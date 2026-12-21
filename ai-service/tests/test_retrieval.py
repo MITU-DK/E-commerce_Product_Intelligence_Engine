@@ -187,7 +187,7 @@ def test_reranking_reorders_eligible_candidates(db):
     catalog_index.publish(db, [PRODUCT, dict(PRODUCT, id="b", name="HP Laptop")], Encoder())
     s = snapshots.Snapshot(db, store.current(db))
     class Ranker:
-        def predict(self, pairs):
+        def predict(self, pairs, **kwargs):
             return [1 if "Pavilion" in text else 2 for _, text in pairs]
     result = s.retrieve("Pavilion", {}, 1, model=Encoder(), cross_encoder=Ranker())
     assert result[0]["id"] == "b"
@@ -298,7 +298,7 @@ def test_debug_trace_matches_shared_retrieval(db, monkeypatch):
     from services.search import search_service
 
     class Reverse:
-        def predict(self, pairs):
+        def predict(self, pairs, **kwargs):
             return list(range(len(pairs)))
 
     rows = [PRODUCT, dict(PRODUCT, id="b", name="HP Laptop"),

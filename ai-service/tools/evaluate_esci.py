@@ -19,6 +19,7 @@ from services.catalog import catalog_index
 from services.catalog import qdrant_store as store
 from services.search.query_plan import interpret
 from services.search.ranking_policy import RankingPolicy
+from services.search.search_service import DEFAULT_BUDGET_MS
 from services.search.snapshot import Snapshot
 from tools.esci_catalog import SOURCE, CachedEncoder, load, ndcg
 
@@ -56,7 +57,7 @@ def run(db, methods, split, limit, threads):
         started = time.perf_counter()
         plan = interpret(query, frequency=index.lexical.frequency)
         hits = index.retrieve(plan["retrieval_query"], plan["filters"], TOP, strategy=strategy, model=model,
-                              policy=RankingPolicy(mode, started, 350, store.reranker))
+                              policy=RankingPolicy(mode, started, DEFAULT_BUDGET_MS, store.reranker))
         return [hit["id"] for hit in hits], (time.perf_counter() - started) * 1000
 
     if "adaptive" in methods:
@@ -64,7 +65,7 @@ def run(db, methods, split, limit, threads):
     report, scores = {}, {}
     for method in methods:
         search("warm up", method)
-        # Latency is measured alone, one query at a time. Quality runs in parallel.
+        # More threads slow each query down, so the adaptive budget would rerank fewer products.
         times = [search(query, method)[1] for query, _ in random.Random(2).sample(queries, min(200, len(queries)))]
         with ThreadPoolExecutor(threads) as executor:
             rows = list(executor.map(lambda case: measure(search(case[0], method)[0], case[1]), queries))
@@ -89,7 +90,7 @@ if __name__ == "__main__":
     cli.add_argument("--methods", nargs="+", choices=METHODS, default=list(METHODS))
     cli.add_argument("--split", choices=("tune", "test"), default="tune")
     cli.add_argument("--limit", type=int, default=0)
-    cli.add_argument("--threads", type=int, default=4)
+    cli.add_argument("--threads", type=int, default=1)
     cli.add_argument("--out")
     args = cli.parse_args()
     namespace = "esci_" + uuid.uuid4().hex[:8]

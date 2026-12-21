@@ -9,6 +9,7 @@ from services.search.query_plan import interpret
 from services.search.ranking_policy import RankingPolicy
 from services.search.ranking import matches
 from services.catalog.qdrant_store import encoder, reranker
+from services.search.search_service import DEFAULT_BUDGET_MS
 from services.search.snapshot import active_snapshot
 
 # Query, required phrase in product title. No LLM or paid requests.
@@ -59,7 +60,7 @@ def evaluate(index, cases, k=5, cross=False, pool=None, adaptive=False):
         values, times = [], []
         for query, text, filters, relevant in queries:
             start = perf_counter()
-            policy = RankingPolicy("auto", start, 350, lambda: ranker) if method == "auto" else None
+            policy = RankingPolicy("auto", start, DEFAULT_BUDGET_MS, lambda: ranker) if method == "auto" else None
             hits = index.retrieve(text, filters, k, strategy=method, model=engine, policy=policy,
                                   cross_encoder=ranker if method == "reranked" else None)
             times.append((perf_counter()-start)*1000)

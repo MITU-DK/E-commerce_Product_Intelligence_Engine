@@ -14,7 +14,7 @@ from services.search.ranking_policy import RankingPolicy
 from services.search.search_trace import SearchTrace
 from services.search.snapshot import DenseUnavailable, active_snapshot
 
-DEFAULT_BUDGET_MS = 350
+DEFAULT_BUDGET_MS = 150
 CACHED_METHODS = ("hybrid", "reranked", "learned")
 
 

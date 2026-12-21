@@ -7,7 +7,7 @@ from services.search.snapshot import Snapshot
 
 
 class Model:
-    def predict(self, pairs):
+    def predict(self, pairs, **kwargs):
         return [float("B" in text) for _, text in pairs]
 
 

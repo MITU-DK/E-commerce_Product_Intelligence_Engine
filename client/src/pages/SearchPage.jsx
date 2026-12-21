@@ -134,10 +134,10 @@ export function SearchPage() {
             <p>Semantic search is unavailable. Showing keyword matches.</p>
           )}
           {summary.reason === 'rank_model_unavailable' && (
-            <p>Learned model unavailable. Showing hybrid matches.</p>
+            <p>The ranking model is unavailable. Showing hybrid matches.</p>
           )}
           {summary.reason === 'reranker_unavailable' && (
-            <p>Reranking is unavailable. Showing hybrid matches.</p>
+            <p>Reranking is unavailable. Showing the first-stage order.</p>
           )}
           {Object.entries(summary.corrections || {}).map(([from, to]) => (
             <p key={from} className="text-sm">

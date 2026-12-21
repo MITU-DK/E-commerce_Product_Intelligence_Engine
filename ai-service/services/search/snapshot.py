@@ -14,6 +14,7 @@ from services.search.entities import Entities
 from services.search.ranking import BM25, document, first_failure, fuse
 
 PREFIX_CAP = 2000
+JUDGE_BATCH = 10  # Small batches of similar length waste less time on padding.
 
 
 class DenseUnavailable(RuntimeError):
@@ -98,7 +99,8 @@ class Snapshot:
         return {pid: (float(lexical[self.lexical.index[pid]]), cosine[pid]) for pid in order}
 
     def judge(self, query, candidates, model):
-        values = [float(value) for value in model.predict([(query, self.docs[pid]) for pid in candidates])]
+        values = [float(value) for value in model.predict(
+            [(query, self.docs[pid]) for pid in candidates], batch_size=JUDGE_BATCH, show_progress_bar=False)]
         if len(values) != len(candidates) or not all(map(math.isfinite, values)):
             raise ValueError("Reranker returned unusable scores")
         return values

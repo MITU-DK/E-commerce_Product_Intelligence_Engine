@@ -2,9 +2,12 @@
 //   k6 run -e BASE=http://127.0.0.1:8000 -e VUS=8 -e DURATION=40s -e OUT=benchmarks/load-latest.json \
 //          -e MODE=unique benchmarks/load/search.js
 // MODE=unique varies every query so the Redis result cache cannot answer; MODE=mixed repeats a
-// small set of queries the way real traffic does. Sends X-Facet so it also works through the gateway.
+// small set of queries the way real traffic does. QUERIES=/path/list.json replays real queries from a JSON
+// array of strings, each at most once per run while they last. Sends X-Facet so it also works through the gateway.
 import http from 'k6/http';
 import { check } from 'k6';
+import exec from 'k6/execution';
+import { SharedArray } from 'k6/data';
 
 const BASE = __ENV.BASE || 'http://127.0.0.1:8000';
 const MODE = __ENV.MODE || 'unique';
@@ -21,6 +24,8 @@ export const options = {
   thresholds: { http_req_failed: ['rate<0.01'] },
   summaryTrendStats: ['avg', 'med', 'p(90)', 'p(95)', 'p(99)', 'max'],
 };
+
+const REAL = __ENV.QUERIES ? new SharedArray('queries', () => JSON.parse(open(__ENV.QUERIES))) : null;
 
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
@@ -39,7 +44,7 @@ function unique() {
 const FIXED = ['HP 16GB RAM under 60k', 'laptop for school', 'Ryzen 7', 'Dell Studio', 'OLED laptop under 80000'];
 
 export default function () {
-  const query = MODE === 'mixed' && Math.random() < 0.7 ? pick(FIXED) : unique();
+  const query = REAL ? REAL[exec.scenario.iterationInTest % REAL.length] : MODE === 'mixed' && Math.random() < 0.7 ? pick(FIXED) : unique();
   // SELECTION=1 mirrors the web client, which always sends a selection and so takes the facet-count path.
   const body = { query, top_k: 5, ...(__ENV.SELECTION ? { selection: {} } : {}) };
   const res = http.post(`${BASE}${PATH}/search`, JSON.stringify(body), {
@@ -51,7 +56,7 @@ export default function () {
 export function handleSummary(data) {
   const d = data.metrics.http_req_duration.values;
   const out = {
-    mode: MODE, vus: Number(__ENV.VUS || 8), duration: __ENV.DURATION || '40s',
+    mode: REAL ? 'real queries' : MODE, vus: Number(__ENV.VUS || 8), duration: __ENV.DURATION || '40s',
     requests: data.metrics.http_reqs.values.count,
     requests_per_second: Number(data.metrics.http_reqs.values.rate.toFixed(2)),
     failed_rate: data.metrics.http_req_failed.values.rate,
