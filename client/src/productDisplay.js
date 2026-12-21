@@ -18,6 +18,7 @@ export const extractMedia = (specs) => {
 
 // Helper to format stringified arrays/lists nicely for display
 export const formatVal = (val) => {
+  if (val == null) return '';
   if (typeof val === 'string' && val.startsWith('[') && val.endsWith(']')) {
     try {
       const normalized = val.replace(/'/g, '"');
