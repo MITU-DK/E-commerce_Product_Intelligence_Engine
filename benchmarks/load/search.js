@@ -40,7 +40,9 @@ const FIXED = ['HP 16GB RAM under 60k', 'laptop for school', 'Ryzen 7', 'Dell St
 
 export default function () {
   const query = MODE === 'mixed' && Math.random() < 0.7 ? pick(FIXED) : unique();
-  const res = http.post(`${BASE}${PATH}/search`, JSON.stringify({ query, top_k: 5 }), {
+  // SELECTION=1 mirrors the web client, which always sends a selection and so takes the facet-count path.
+  const body = { query, top_k: 5, ...(__ENV.SELECTION ? { selection: {} } : {}) };
+  const res = http.post(`${BASE}${PATH}/search`, JSON.stringify(body), {
     headers: { 'Content-Type': 'application/json', 'X-Facet': '1' },
   });
   check(res, { ok: (r) => r.status === 200 });

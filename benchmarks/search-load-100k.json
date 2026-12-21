@@ -87,6 +87,31 @@
     "Retrieval results are identical before and after: top-5 product IDs matched on 150 of 150 random queries with reranking off.",
     "With adaptive reranking, 29 of 150 top-5 lists differ. The old code usually spent its 350 ms budget before reranking and fell back to hybrid order; the faster path reranks those queries.",
     "The gateway and repeated-query runs used the code before the SQLite WAL change; the later 4-worker direct run dropped zero telemetry writes (16 before).",
-    "Run: k6 run -e BASE=http://127.0.0.1:8000 -e VUS=8 -e DURATION=40s -e MODE=unique benchmarks/load/search.js"
-  ]
+    "Run: k6 run -e BASE=http://127.0.0.1:8000 -e VUS=8 -e DURATION=40s -e MODE=unique benchmarks/load/search.js",
+    "The web client always sends a selection, which adds facet counting. Before the vectorized refine this path ran a Python loop over every product."
+  ],
+  "web_client_path_with_selection_1_process_8_clients_25s": {
+    "before": {
+      "vus": 8,
+      "requests": 34,
+      "requests_per_second": 1.32,
+      "failed_rate": 0,
+      "p50_ms": 6253.91,
+      "p90_ms": 7516.29,
+      "p95_ms": 8151.28,
+      "p99_ms": 9259.06,
+      "max_ms": 9561.26
+    },
+    "after": {
+      "vus": 8,
+      "requests": 702,
+      "requests_per_second": 27.78,
+      "failed_rate": 0,
+      "p50_ms": 293.34,
+      "p90_ms": 382.11,
+      "p95_ms": 426.65,
+      "p99_ms": 562.25,
+      "max_ms": 655.66
+    }
+  }
 }
