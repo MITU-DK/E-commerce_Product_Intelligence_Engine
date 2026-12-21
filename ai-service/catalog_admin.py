@@ -4,10 +4,9 @@ import json
 import logging
 import time
 
-from config import CATALOG_PATH
-from services.catalog_store import CatalogConflict, load_catalog, postgres_catalog
-from services.catalog_index import publish_products
-from services.qdrant_store import current, database
+from services.catalog.catalog_index import publish_products
+from services.catalog.postgres_catalog import CatalogConflict, postgres_catalog
+from services.catalog.qdrant_store import current, database
 
 
 def worker(store):
@@ -23,12 +22,13 @@ def worker(store):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("command", choices=["init", "status", "import-file", "worker", "retry", "rollback", "reconcile"])
+    parser.add_argument("command", choices=["init", "status", "worker", "retry", "rollback", "reconcile"])
     parser.add_argument("--revision")
     args = parser.parse_args()
-    store = postgres_catalog()
-    if store is None:
-        parser.error("Set CATALOG_DATABASE_URL first.")
+    try:
+        store = postgres_catalog()
+    except CatalogConflict as exc:
+        parser.error(str(exc))
     if args.command == "init":
         store.initialize()
         return
@@ -40,8 +40,6 @@ def main():
         result = store.process(publish_products, args.revision, rollback=True)
     elif args.command == "retry":
         result = store.process(publish_products, retry=True)
-    elif args.command == "import-file":
-        result = {"staged": store.stage(load_catalog(CATALOG_PATH, None))}
     else:
         result = store.status()
         if args.command == "reconcile":

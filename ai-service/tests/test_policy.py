@@ -1,7 +1,7 @@
 from time import perf_counter
 
-from services.ranking_policy import RankingPolicy
-from services.snapshot import Snapshot
+from services.search.ranking_policy import RankingPolicy
+from services.search.snapshot import Snapshot
 
 
 class Model:
@@ -25,7 +25,7 @@ def test_policy_and_failure_fallback():
 
 
 def test_diversification_preserves_leader_and_candidate_set():
-    from services.ranking_policy import diversify
+    from services.search.ranking_policy import diversify
     rows = {i: {"brand": "HP", "name": "HP Pavilion " + str(i)} for i in range(5)}
     rows[3] = {"brand": "Dell", "name": "Dell XPS"}
     order = diversify(list(rows), rows, 3)

@@ -136,7 +136,7 @@ test('catalog administration is restricted to administrators', options, async (t
   const user = await register();
   const guest = session();
   for (const [method, path, body] of [
-    ['POST', 'embed-catalog', { revision: '0'.repeat(64) }], ['GET', 'jobs'], ['POST', 'jobs', {}],
+    ['POST', 'upload-catalog'], ['GET', 'jobs'], ['POST', 'jobs', {}],
   ]) {
     assert.equal((await guest.call(method, path, body)).status, 403);
     assert.equal((await user.call(method, path, body)).status, 403);

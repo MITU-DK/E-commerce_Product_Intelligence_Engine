@@ -1,4 +1,4 @@
-from services.entities import Entities, identifier
+from services.search.entities import Entities, identifier
 
 
 def test_same_identifier_keeps_variants_and_excludes_ineligible_sellers():
@@ -38,7 +38,7 @@ def test_cross_seller_fuzzy_matching_requires_matching_variant_and_model():
 
 
 def test_preference_is_bounded_and_opt_in():
-    from services.recommendations import prefer
+    from services.search.recommendations import prefer
     rows = {1: dict(price=99, rating=4, brand="B"), 2: dict(price=50, rating=5, brand="A"),
             3: dict(price=1, rating=5, brand="A")}
     scores = {1: .91, 2: .90, 3: .50}

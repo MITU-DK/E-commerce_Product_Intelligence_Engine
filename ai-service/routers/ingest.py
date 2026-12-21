@@ -4,8 +4,8 @@ from psycopg import Error as DatabaseError
 
 from fastapi import APIRouter, HTTPException, UploadFile
 
-from services.catalog_store import CatalogConflict
-from services.parser_service import parse_and_save_catalog
+from services.catalog.postgres_catalog import CatalogConflict
+from services.catalog.parser_service import parse_and_save_catalog
 
 router = APIRouter()
 MAX_BYTES = 50 * 1024 * 1024

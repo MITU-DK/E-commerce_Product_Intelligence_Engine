@@ -22,6 +22,9 @@ def check_security_headers():
     assert headers["X-Frame-Options"] == "DENY"
     with urlopen(Request(base + "/api/catalog/overview", headers={"X-Facet": "1"}), timeout=30) as response:
         assert "X-Powered-By" not in response.headers, "Gateway discloses its framework"
+        assert len(response.headers["X-Request-Id"]) >= 8, "Gateway did not assign a request ID"
+    with urlopen(base + "/ready", timeout=30) as response:
+        assert json.load(response)["status"] == "ready", "A published catalog should report ready"
 
 
 def main():

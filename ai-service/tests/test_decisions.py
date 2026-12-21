@@ -3,10 +3,10 @@ import random
 import pytest
 from pydantic import ValidationError
 
-from services.eligibility import Columns
-from services.decisions import DecisionColumns, Goal, Scenario, decide, from_filters, values
-from services.query_plan import interpret
-from services.ranking import normalize
+from services.search.eligibility import Columns
+from services.search.decisions import DecisionColumns, Goal, Scenario, decide, from_filters, values
+from services.search.query_plan import interpret
+from services.search.ranking import normalize
 
 
 def catalog(*rows):

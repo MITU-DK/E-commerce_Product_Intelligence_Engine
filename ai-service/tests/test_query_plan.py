@@ -1,6 +1,6 @@
 import pytest
-from services.query_plan import constraints, interpret
-from services.ranking import matches
+from services.search.query_plan import constraints, interpret
+from services.search.ranking import matches
 
 ITEM = dict(brand="Dell", category="laptop", price=50000, rating=4.1,
             specs={"ram": "16 GB DDR5", "storage": "1 TB SSD"})

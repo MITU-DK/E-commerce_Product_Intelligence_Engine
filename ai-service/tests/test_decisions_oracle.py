@@ -5,9 +5,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from services.decisions import PANELS, DecisionColumns, Goal, Scenario, decide, values
-from services.eligibility import Columns
-from services.ranking import normalize
+from services.search.decisions import PANELS, DecisionColumns, Goal, Scenario, decide, values
+from services.search.eligibility import Columns
+from services.search.ranking import normalize
 from tests.decision_reference import decide_reference
 
 NUMERIC = {"price": [30000, 45000, 60000, 90000], "ram": [8, 16, 32], "storage": [256, 512, 1024],

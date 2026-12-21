@@ -3,8 +3,8 @@ import uuid
 
 import pytest
 
-from services.catalog_store import CatalogConflict
-from services.postgres_catalog import Catalog
+from services.catalog.postgres_catalog import CatalogConflict
+from services.catalog.postgres_catalog import Catalog
 
 
 @pytest.fixture
@@ -86,7 +86,7 @@ def test_ordered_deltas_removal_reintroduction_and_compaction(store):
 def test_read_snapshot_during_overlapping_publication(store):
     from concurrent.futures import ThreadPoolExecutor
     from threading import Event
-    from services.catalog_store import CatalogConflict
+    from services.catalog.postgres_catalog import CatalogConflict
     def stage(number):
         return store.stage([{"id": store.namespace + str(i), "price": number} for i in range(8)])
     original = stage(1)

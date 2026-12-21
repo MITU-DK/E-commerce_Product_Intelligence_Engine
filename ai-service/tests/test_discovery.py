@@ -2,11 +2,11 @@ from types import SimpleNamespace
 import json
 import pytest
 
-from services.eligibility import Columns
-from services.discovery import Selection, Suggestions, refine, translate
-from services.query_plan import interpret
-from services.reviews import summarize
-from services.vision import decode
+from services.search.eligibility import Columns
+from services.search.discovery import Selection, Suggestions, refine, translate
+from services.search.query_plan import interpret
+from services.search.reviews import summarize
+from services.search.vision import decode
 
 ROWS = {
     i: dict(
@@ -56,9 +56,9 @@ def test_review_evidence_and_invalid_photo():
 
 
 def test_learned_pipeline_rejects_leakage_and_ungraded_rows(tmp_path, monkeypatch):
-    from train_ranker import train
-    from services import learned
-    from judgments import export_pool
+    from tools.train_ranker import train
+    from services.search import learned
+    from tools.judgments import export_pool
 
     ids = ["a", "b", "c", "d"]
     index = SimpleNamespace(

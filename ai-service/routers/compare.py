@@ -1,7 +1,7 @@
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
-from services.llm_service import generate_comparison_summary
+from services.infra.llm_service import generate_comparison_summary
 
 router = APIRouter()
 

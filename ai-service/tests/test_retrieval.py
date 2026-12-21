@@ -4,9 +4,13 @@ import pytest
 from fastapi.testclient import TestClient
 from qdrant_client import QdrantClient
 
-from services import catalog_index, parser_service, qdrant_store as store, search_metrics, snapshot as snapshots
-from services.query_plan import constraints
-from services.ranking import BM25, fuse, matches, normalize, point_id
+from services.catalog import catalog_index
+from services.catalog import parser_service
+from services.catalog import qdrant_store as store
+from services.infra import search_metrics
+from services.search import snapshot as snapshots
+from services.search.query_plan import constraints
+from services.search.ranking import BM25, fuse, matches, normalize, point_id
 from main import app
 
 PRODUCT = dict(id="a", name="HP Pavilion", category="Laptop", brand="HP", price=50000,
@@ -32,22 +36,23 @@ def test_catalog_preserves_distinct_ids():
     assert len({point_id(p) for p in rows}) == len(rows)
 
 
-def test_upload_identity_and_atomicity(tmp_path, monkeypatch):
-    target = tmp_path / "catalog.json"
-    monkeypatch.setattr(parser_service, "CATALOG_PATH", target)
+def test_upload_identity_and_atomicity(catalog_db):
     parse = parser_service.parse_and_save_catalog
-    parse("data.csv", b"id,name,price,ram\n001,One,100,16GB\n,Two,125,8GB\n3,Bad,invalid,1GB")
-    a, b = json.loads(target.read_text())
+
+    def saved(revision):
+        with catalog_db.connect() as db:
+            return catalog_db.load(db, revision)
+    first_revision = parse("data.csv", b"id,name,price,ram\n001,One,100,16GB\n,Two,125,8GB\n3,Bad,invalid,1GB")["revision"]
+    a, b = saved(first_revision)
     assert a["id"] == "001" and a["rating"] is None
-    parse("data.csv", b"id,name,price,ram\n,Two,125,8GB\n001,One,120,16GB")
-    second, first = json.loads(target.read_text())
+    second_revision = parse("data.csv", b"id,name,price,ram\n,Two,125,8GB\n001,One,120,16GB")["revision"]
+    second, first = saved(second_revision)
     assert a["id"] == first["id"] and b["id"] == second["id"]
-    parse("data.json", json.dumps([PRODUCT]).encode())
-    saved = target.read_bytes()
-    assert json.loads(saved)[0]["specs"] == PRODUCT["specs"]
+    revision = parse("data.json", json.dumps([PRODUCT]).encode())["revision"]
+    assert saved(revision)[0]["specs"] == PRODUCT["specs"]
     with pytest.raises(ValueError):
         parse("data.json", json.dumps([PRODUCT, dict(PRODUCT, price=20)]).encode())
-    assert target.read_bytes() == saved
+    assert catalog_db.status()["staged"] == revision
 
 
 @pytest.mark.parametrize("query,expected", [
@@ -94,8 +99,28 @@ def test_snapshot_reuse_changes_deletes_and_failed_publish(db):
     assert s.retrieve("hp", {"max_price": 1}, 5, model=Encoder()) == []
 
 
+def test_retired_versions_are_collected_but_the_previous_one_stays(db, monkeypatch):
+    monkeypatch.setattr(store, "database", lambda: db)
+    monkeypatch.setattr(store, "encoder", lambda: Encoder())
+    rows = [dict(PRODUCT, id=str(i), name=f"HP {i}") for i in range(10)]
+    names = []
+    for round_ in range(4):
+        rows = [dict(r, price=r["price"] + round_ + 1) for r in rows]  # Every product changes: full snapshots.
+        report = catalog_index.publish_products(rows)
+        names.append(report["collection"])
+        live = {c.name for c in db.get_collections().collections}
+        assert live == set(names[-2:])  # Active and previous only.
+    # A delta layer keeps the parent it builds on, even beyond the previous version.
+    delta = catalog_index.publish_products([dict(rows[0], price=1)] + rows[1:])
+    assert delta["mode"] == "delta"
+    live = {c.name for c in db.get_collections().collections}
+    assert {delta["collection"], names[-1]} <= live
+    assert catalog_index.lineage(db, delta["collection"]) == [delta["collection"], names[-1]]
+    assert len(snapshots.Snapshot(db, store.current(db)).products) == 10
+
+
 def test_search_endpoint_and_cache(db, monkeypatch):
-    from services import search_service
+    from services.search import search_service
     cache = {}
     monkeypatch.setattr(search_metrics, "read", cache.get)
     monkeypatch.setattr(search_metrics, "save", lambda key, value: cache.update({key: json.loads(json.dumps(value))}))
@@ -120,7 +145,7 @@ def test_search_endpoint_and_cache(db, monkeypatch):
 
 
 def test_ranking_metrics_partial_and_perfect():
-    from evaluate import measures
+    from tools.evaluate import measures
     assert measures(["a", "b"], {"a", "b"}, 2) == {"precision": 1, "recall": 1, "ndcg": 1}
     m = measures(["b", "a"], {"a", "x", "y"}, 2)
     assert m["precision"] == .5 and m["recall"] == 1/3 and 0 < m["ndcg"] < .5
@@ -145,7 +170,7 @@ def test_cache_failure_does_not_block_search(monkeypatch):
 
 def test_multi_category_import_retains_latest_observation(tmp_path):
     import csv
-    from build_catalog import combine, SOURCES
+    from tools.build_catalog import combine, SOURCES
     for source in SOURCES:
         with (tmp_path / f"flipkart_{source}.csv").open("w") as out:
             writer = csv.writer(out)
@@ -224,7 +249,7 @@ def test_analytics_failure_does_not_break_search(tmp_path, monkeypatch):
 
 
 def test_judgments_are_blinded_complete_and_versioned(tmp_path):
-    from judgments import score, export_pool
+    from tools.judgments import score, export_pool
     from types import SimpleNamespace
     snapshot = SimpleNamespace(name="v1", products={"a": PRODUCT, "b": PRODUCT}, docs={"a": "a", "b": "b"})
     export_pool(tmp_path / "pool", snapshot, {"q": {"first": ["a", "b"], "second": ["b", "a"]}})
@@ -244,8 +269,8 @@ def test_judgments_are_blinded_complete_and_versioned(tmp_path):
 def test_groq_payloads_and_fallback_without_network(monkeypatch):
     import httpx
     import groq
-    from services import llm_service as llm
-    from verify_groq import main as verify
+    from services.infra import llm_service as llm
+    from tools.verify_groq import main as verify
     answers = iter([{"max_price": 50000, "brand": "HP"}, {"0": "A", "1": "B"},
                     {"best_value": "HP Sample A", "best_performance": "HP Sample B", "verdict": "A costs less."}])
 
@@ -269,7 +294,7 @@ def test_groq_payloads_and_fallback_without_network(monkeypatch):
 
 def test_debug_trace_matches_shared_retrieval(db, monkeypatch):
     from routers import search
-    from services import search_service
+    from services.search import search_service
 
     class Reverse:
         def predict(self, pairs):
@@ -318,7 +343,7 @@ def test_debug_trace_matches_shared_retrieval(db, monkeypatch):
 
 def test_degraded_keyword_search_never_cached(db, monkeypatch):
     from routers import search
-    from services import search_service
+    from services.search import search_service
     catalog_index.publish(db, [PRODUCT, dict(PRODUCT, id="b", price=60000)], Encoder())
     index = snapshots.Snapshot(db, store.current(db))
     monkeypatch.setattr(search, "active_snapshot", lambda: index)
@@ -365,19 +390,16 @@ def test_recommendations_reject_stale_and_respect_constraints(db, monkeypatch):
 
 
 def test_catalog_overview(db, monkeypatch):
-    from routers import search
-    from services import search_service
+    from routers import catalog
     catalog_index.publish(db, [PRODUCT, dict(PRODUCT, id="b")], Encoder())
     index = snapshots.Snapshot(db, store.current(db))
-    monkeypatch.setattr(search, "active_snapshot", lambda: index)
-
-    monkeypatch.setattr(search_service, "active_snapshot", lambda: index)
+    monkeypatch.setattr(catalog, "active_snapshot", lambda: index)
     report = TestClient(app).get("/catalog/overview").json()
     assert report["count"] == 2 and report["categories"] == [{"name": "Laptop", "count": 2}]
 
 
 def test_fast_filter_path_matches_trace_across_layers(db):
-    from services.search_trace import SearchTrace
+    from services.search.search_trace import SearchTrace
     rows = [dict(PRODUCT, id=str(i), brand="Dell" if i < 3 else "HP") for i in range(12)]
     catalog_index.publish(db, rows, Encoder())
     catalog_index.publish(db, [dict(rows[0], brand="HP")] + rows[2:], Encoder())
@@ -391,7 +413,7 @@ def test_fast_filter_path_matches_trace_across_layers(db):
 
 def test_malformed_cache_and_model_failure(db, monkeypatch):
     from routers import search
-    from services import search_service
+    from services.search import search_service
     catalog_index.publish(db, [PRODUCT], Encoder())
     index = snapshots.Snapshot(db, store.current(db))
     monkeypatch.setattr(search, "active_snapshot", lambda: index)
@@ -408,15 +430,12 @@ def test_malformed_cache_and_model_failure(db, monkeypatch):
     assert result["count"] == 1
 
 def test_browse_pages_and_category_totals(db, monkeypatch):
-    from routers import search
-    from services import search_service
+    from routers import catalog
     rows = [dict(PRODUCT, id=f"demo-{i:02}") for i in range(14)]
     rows[-1]["category"] = "Phone"
     catalog_index.publish(db, rows, Encoder())
     index = snapshots.Snapshot(db, store.current(db))
-    monkeypatch.setattr(search, "active_snapshot", lambda: index)
-
-    monkeypatch.setattr(search_service, "active_snapshot", lambda: index)
+    monkeypatch.setattr(catalog, "active_snapshot", lambda: index)
     client = TestClient(app)
     first = client.get("/catalog/overview").json()
     assert first["demo"] and first["total"] == 14 and len(first["preview"]) == 12
@@ -427,13 +446,10 @@ def test_browse_pages_and_category_totals(db, monkeypatch):
 
 
 def test_decision_snapshot_guard_and_exact_panel(db, monkeypatch):
-    from routers import search
-    from services import search_service
+    from routers import decisions
     catalog_index.publish(db, [dict(PRODUCT, description="14-inch OLED laptop")], Encoder())
     index = snapshots.Snapshot(db, store.current(db))
-    monkeypatch.setattr(search, "active_snapshot", lambda: index)
-
-    monkeypatch.setattr(search_service, "active_snapshot", lambda: index)
+    monkeypatch.setattr(decisions, "active_snapshot", lambda: index)
     client = TestClient(app)
     request = dict(category="laptop", goals={"display": dict(op="eq", target="OLED", locked=True)})
     assert client.post("/decisions", json=dict(request, version="old")).status_code == 409

@@ -1,9 +1,24 @@
 """The per-product decision implementation that the vectorized `decide` replaced. Kept as a test oracle."""
 from collections import Counter
 
-from services.ranking import first_failure
-from services.decisions import (FIELDS, Goal, Option, changes, gap, objective, passes, priority_switch,
-                                skyline)
+from services.search.ranking import first_failure
+from services.search.decisions import FIELDS, Goal, Option, changes, gap, objective, passes, priority_switch
+
+
+def dominates(a, b):
+    return a != b and all(x <= y for x, y in zip(a, b, strict=True))
+
+
+def skyline(options):
+    # Lexicographic order guarantees no later vector dominates an earlier one.
+    kept = []
+    vectors = []
+    for row in sorted(options, key=lambda r: r.vector):
+        if not any(dominates(v, row.vector) for v in vectors):
+            kept.append(row)
+            if not vectors or row.vector != vectors[-1]:
+                vectors.append(row.vector)
+    return sorted(kept, key=lambda r: r.order)
 
 
 def decide_reference(index, scenario):

@@ -9,6 +9,7 @@ export async function forward(
   const signal = AbortSignal.timeout(timeout);
   try {
     const headers = json ? { 'Content-Type': 'application/json' } : {};
+    if (res.locals.requestId) headers['X-Request-Id'] = res.locals.requestId;
     propagation.inject(context.active(), headers);
     const response = await fetch(`${base}/${path}`, {
       method,

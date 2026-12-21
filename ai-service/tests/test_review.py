@@ -1,5 +1,5 @@
 import pytest
-from judgments import score
+from tools.judgments import score
 
 
 def test_paired_query_report():

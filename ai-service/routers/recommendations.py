@@ -2,9 +2,9 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from services.query_plan import constraints
-from services.recommendations import recommend
-from services.snapshot import active_snapshot
+from services.search.query_plan import constraints
+from services.search.recommendations import recommend
+from services.search.snapshot import active_snapshot
 
 router = APIRouter()
 

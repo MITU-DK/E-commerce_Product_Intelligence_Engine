@@ -3,14 +3,14 @@ import os
 from contextlib import asynccontextmanager
 from threading import Thread
 
-from services.telemetry import attach
+from services.infra.telemetry import attach, configure_logging
 from fastapi import FastAPI
-from routers import health, ingest, embed, search, query, compare, recommendations
-
+from routers import catalog, compare, decisions, health, ingest, jobs, recommendations, search
 
 def warm():
     """Pay model and snapshot load costs before the first shopper does. Never blocks or fails startup."""
-    from services import qdrant_store as store, snapshot
+    from services.catalog import qdrant_store as store
+    from services.search import snapshot
     try:
         store.encoder().encode(["warm up"], show_progress_bar=False)
         if os.getenv("SEARCH_RERANK", "0") in ("auto", "1"):
@@ -21,23 +21,22 @@ def warm():
     except Exception:
         logging.exception("Warm-up failed; the first search will load lazily")
 
-
 @asynccontextmanager
 async def lifespan(_app):
     if os.getenv("FACET_WARMUP") == "1":
         Thread(target=warm, daemon=True).start()
     yield
 
-
+configure_logging()
 app = FastAPI(title="Facet", lifespan=lifespan)
-
 
 # Register routers
 app.include_router(health.router)
 app.include_router(ingest.router)
-app.include_router(embed.router)
+app.include_router(jobs.router)
 app.include_router(search.router)
-app.include_router(query.router)
+app.include_router(catalog.router)
+app.include_router(decisions.router)
 app.include_router(compare.router)
 
 app.include_router(recommendations.router)

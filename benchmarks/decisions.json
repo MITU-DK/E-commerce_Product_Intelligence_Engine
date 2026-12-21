@@ -13,14 +13,14 @@
     "weighted": 3.4335
   },
   "filter_scan": {
-    "p50_ms": 0.421,
-    "p95_ms": 0.829,
-    "sequential_per_second": 2138.89
+    "p50_ms": 0.337,
+    "p95_ms": 0.508,
+    "sequential_per_second": 2872.91
   },
   "decision_function": {
-    "p50_ms": 14.392,
-    "p95_ms": 31.677,
-    "sequential_per_second": 60.25
+    "p50_ms": 1.975,
+    "p95_ms": 3.088,
+    "sequential_per_second": 513.2
   },
-  "linux_process_max_rss_kib": 44644
+  "linux_process_max_rss_kib": 55692
 }

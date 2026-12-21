@@ -1,15 +1,21 @@
+import { randomUUID } from 'node:crypto';
 import { observe } from './trace.js';
 import { accounts, session, admin, db } from './accounts.js';
 import express from 'express';
 import cors from 'cors';
 import multer from 'multer';
-import catalogRoutes from './routes/catalogRoutes.js';
-import embedRoutes from './routes/embedRoutes.js';
-import searchRoutes from './routes/searchRoutes.js';
-import compareRoutes from './routes/compareRoutes.js';
+import { forward } from './aiClient.js';
+import { routes } from './routes.js';
 
 export const app = express();
 app.disable('x-powered-by');
+// One ID follows a request through the gateway and the search service logs.
+app.use((req, res, next) => {
+  const sent = req.get('X-Request-Id');
+  res.locals.requestId = /^[\w-]{8,64}$/.test(sent ?? '') ? sent : randomUUID();
+  res.set('X-Request-Id', res.locals.requestId);
+  next();
+});
 app.use('/api', observe);
 
 if (!db) app.use(cors());
@@ -19,6 +25,8 @@ app.use(express.json({ limit: '1mb' }));
 app.get('/health', (req, res) => {
   res.status(200).json({ status: 'ok' });
 });
+// Ready means a catalog is published and searchable, not only that the process is up.
+app.get('/ready', (req, res) => forward(res, 'ready', { method: 'GET', timeout: 3000 }));
 
 app.use(
   '/api',
@@ -30,11 +38,8 @@ app.use(
   session,
 );
 app.use('/api/account', accounts);
-if (db) app.use(['/api/upload-catalog', '/api/embed-catalog', '/api/jobs'], admin);
-app.use('/api', catalogRoutes);
-app.use('/api', embedRoutes);
-app.use('/api', searchRoutes);
-app.use('/api', compareRoutes);
+if (db) app.use(['/api/upload-catalog', '/api/jobs'], admin);
+app.use('/api', routes);
 
 app.use((error, req, res, next) => {
   if (res.headersSent) return next(error);

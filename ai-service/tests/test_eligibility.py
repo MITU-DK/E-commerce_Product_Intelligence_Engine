@@ -6,8 +6,8 @@ from heapq import nsmallest
 
 import pytest
 
-from services.eligibility import Columns
-from services.ranking import BM25, first_failure, normalize, words
+from services.search.eligibility import Columns
+from services.search.ranking import BM25, first_failure, normalize, words
 
 BRANDS = ["HP", "Dell", "Lenovo", "Asus", "hp", ""]
 RAMS = ["8GB", "16 GB", "32GB", "1TB", "", None, "lots", "4096 MB"]
@@ -103,7 +103,8 @@ def test_integer_ids_break_ties_numerically():
 def test_concurrent_first_requests_build_one_snapshot(monkeypatch):
     import threading
     import time
-    from services import qdrant_store as store, snapshot as snapshots
+    from services.catalog import qdrant_store as store
+    from services.search import snapshot as snapshots
 
     built = []
 
@@ -128,7 +129,7 @@ def test_concurrent_first_requests_build_one_snapshot(monkeypatch):
 def legacy_refine(products, filters, selected):
     """The per-product implementation that vectorized refine() replaced."""
     from collections import Counter
-    from services.query_units import capacity
+    from services.search.query_units import capacity
     facets = {k: Counter() for k in ("brand", "category", "ram", "storage")}
     total = 0
     for p in products.values():
@@ -153,7 +154,7 @@ def legacy_refine(products, filters, selected):
 @pytest.mark.parametrize("seed", range(6))
 def test_vectorized_refine_matches_legacy(seed):
     from types import SimpleNamespace
-    from services.discovery import Selection, refine
+    from services.search.discovery import Selection, refine
     products = {pid: row for pid, row in catalog(500, seed).items()
                 if isinstance(row["price"], (int, float)) and math.isfinite(row["price"])}
     index = SimpleNamespace(products=products, columns=Columns(list(products), products))

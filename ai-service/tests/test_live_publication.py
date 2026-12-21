@@ -11,7 +11,12 @@ from qdrant_client import QdrantClient, models
 
 import config
 from main import app
-from services import catalog_index, llm_service, qdrant_store as store, search_metrics, snapshot as snapshots
+from services.catalog.postgres_catalog import postgres_catalog
+from services.catalog import catalog_index
+from services.infra import llm_service
+from services.catalog import qdrant_store as store
+from services.infra import search_metrics
+from services.search import snapshot as snapshots
 
 
 def test_parallel_reads_with_unavailable_cache(monkeypatch):
@@ -23,14 +28,13 @@ def test_parallel_reads_with_unavailable_cache(monkeypatch):
     name = "publication_test_" + uuid.uuid4().hex
     monkeypatch.setattr(config, "COLLECTION_NAME", name)
     monkeypatch.setattr(config, "CATALOG_DATABASE_URL", url)
-    monkeypatch.setattr(config, "CATALOG_MODE", "postgres")
     monkeypatch.setattr(store, "ALIAS", name + "_active")
     monkeypatch.setattr(store, "database", lambda: db)
     monkeypatch.setattr(llm_service, "_client", None)
     monkeypatch.setenv("SEARCH_RERANK", "0")
     monkeypatch.setenv("SEARCH_REDIS_URL", "redis://127.0.0.1:1/0")
     search_metrics.client.cache_clear()
-    catalog = catalog_index.postgres_catalog()
+    catalog = postgres_catalog()
     catalog.initialize()
     published = Event()
     entered = Event()

@@ -1,7 +1,4 @@
 *
 !package*.json
 !*.js
-!controllers/
-!middleware/
-!routes/
 !accounts/
