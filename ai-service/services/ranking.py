@@ -8,7 +8,7 @@ import numpy as np
 from collections import Counter, defaultdict
 
 from services.query_units import measurement
-from services.query_plan import BRANDS, CATEGORIES, capacity, category, constraints
+from services.query_plan import BRANDS, CATEGORIES, capacity, category
 
 TOKEN = re.compile(r"[^\W_]+")
 

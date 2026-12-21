@@ -55,6 +55,7 @@ jobs:
           pip install -r requirements-test.txt 'sentence-transformers==5.7.0' 'transformers==4.57.6'
           sudo install -d -o "$USER" /models
           python fetch_models.py
+      - run: pip install ruff==0.17.8 && ruff check .
       - run: python -m pytest -q
         env:
           TEST_CATALOG_DATABASE_URL: postgresql://postgres:test@127.0.0.1:5432/postgres

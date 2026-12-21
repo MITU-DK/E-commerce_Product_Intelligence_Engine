@@ -14,7 +14,8 @@ from unittest.mock import patch
 from qdrant_client import QdrantClient, models as m
 import config
 from services import catalog_index, qdrant_store as store, ranking, snapshot as snapshots
-from services.ranking import constraints, matches
+from services.query_plan import constraints
+from services.ranking import matches
 
 
 def sample(size):

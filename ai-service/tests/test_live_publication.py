@@ -11,7 +11,6 @@ from qdrant_client import QdrantClient, models
 
 import config
 from main import app
-import config
 from services import catalog_index, llm_service, qdrant_store as store, search_metrics, snapshot as snapshots
 
 

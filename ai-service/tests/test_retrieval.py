@@ -5,7 +5,8 @@ from fastapi.testclient import TestClient
 from qdrant_client import QdrantClient
 
 from services import catalog_index, parser_service, qdrant_store as store, search_metrics, snapshot as snapshots
-from services.ranking import BM25, constraints, fuse, matches, normalize, point_id
+from services.query_plan import constraints
+from services.ranking import BM25, fuse, matches, normalize, point_id
 from main import app
 
 PRODUCT = dict(id="a", name="HP Pavilion", category="Laptop", brand="HP", price=50000,
@@ -94,7 +95,6 @@ def test_snapshot_reuse_changes_deletes_and_failed_publish(db):
 
 
 def test_search_endpoint_and_cache(db, monkeypatch):
-    from routers import search
     from services import search_service
     cache = {}
     monkeypatch.setattr(search_metrics, "read", cache.get)
@@ -184,7 +184,7 @@ def test_delta_chain_pinned_reads_deletes_reinsert_and_compaction(db):
     assert new.retrieve("Model", {"max_price": 23000}, 10, model=Encoder())[0]["price"] == 22000
     rows.append(removed)
     assert catalog_index.publish(db, rows, Encoder())["written"] == 1
-    for price in range(3):
+    for _ in range(3):
         rows[0]["price"] += 1
         result = catalog_index.publish(db, rows, Encoder())
     assert result["mode"] == "full" and result["embedded"] == 0
