@@ -6,6 +6,13 @@ permissions:
 jobs:
   javascript:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: test
+        ports: ['5432:5432']
+        options: --health-cmd="pg_isready -U postgres" --health-interval=3s --health-retries=20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -19,6 +26,8 @@ jobs:
         working-directory: client
       - run: npm ci && npm test
         working-directory: server
+        env:
+          TEST_ACCOUNTS_URL: postgresql://postgres:test@127.0.0.1:5432/postgres
 
   python:
     runs-on: ubuntu-latest
