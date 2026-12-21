@@ -87,9 +87,9 @@ Browser ── React served by Nginx ── /api ── Express ── FastAPI
                    └── retry worker ──┘
 ```
 
-**Retrieval.** The [query parser](ai-service/services/query_plan.py) corrects common typos, normalizes units and separates exclusions, requirements and preferences. [Hybrid retrieval](ai-service/services/vector_service.py) combines in-memory BM25 and MiniLM vector search with reciprocal rank fusion. Hard constraints restrict candidate eligibility. The [adaptive policy](ai-service/services/ranking_policy.py) can spend extra compute on intent-heavy queries, preserve model matches and diversify near ties. Its time budget is a soft estimate.
+**Retrieval.** The [query parser](ai-service/services/query_plan.py) corrects common typos, normalizes units and separates exclusions, requirements and preferences. [Hybrid retrieval](ai-service/services/snapshot.py) combines in-memory BM25 and MiniLM vector search with reciprocal rank fusion. Hard constraints are evaluated for the whole snapshot at once by [precomputed columns](ai-service/services/eligibility.py). The [adaptive policy](ai-service/services/ranking_policy.py) can spend extra compute on intent-heavy queries, preserve model matches and diversify near ties. Its time budget is a soft estimate.
 
-**Publication.** [PostgreSQL](ai-service/services/postgres_catalog.py) holds catalog revisions and durable jobs. The API checks the staged revision and enqueues publication. The worker claims the job under a PostgreSQL advisory lock and performs indexing outside a database transaction. Small changes create a new Qdrant layer with changed points and deletion markers. A full snapshot bounds the chain at five layers. Readers pin one snapshot and publication switches the active alias. The same worker resumes pending jobs after interruptions. The alias switch and PostgreSQL acknowledgement are separate operations. Replaying an already-published version avoids re-embedding it.
+**Publication.** [PostgreSQL](ai-service/services/postgres_catalog.py) holds catalog revisions and durable jobs. The API checks the staged revision and enqueues publication. The worker claims the job under a PostgreSQL advisory lock and performs indexing outside a database transaction. [Publishing](ai-service/services/catalog_index.py) of small changes creates a new Qdrant layer with changed points and deletion markers. A full snapshot bounds the chain at five layers. Readers pin one snapshot and publication switches the active alias. The same worker resumes pending jobs after interruptions. The alias switch and PostgreSQL acknowledgement are separate operations. Replaying an already-published version avoids re-embedding it.
 
 **Failure handling.** A Redis outage bypasses the five-minute cache. If dense retrieval fails after a snapshot is loaded, search can fall back to BM25. An unavailable reranker leaves the hybrid order in place. If the active version cannot be verified, the API returns an error. The [integration test](ai-service/tests/test_live_publication.py) exercises concurrent reads during publication.
 
@@ -224,8 +224,8 @@ With a fresh demo running, execute `python3 scripts/smoke.py` from the repositor
 | Area | Command from the indicated directory |
 | --- | --- |
 | React client · Node 24 | `cd client && npm ci && npm test && npm run lint && npm run build` |
-| Express gateway · Node 24 | `cd server && npm ci && npm test` |
-| Search service · Python environment above | `cd ai-service && python -m pytest -q` |
+| Express gateway · Node 24 | `cd server && npm ci && npm test` (set `TEST_ACCOUNTS_URL` to a disposable PostgreSQL database for the account tests) |
+| Search service · Python environment above | `cd ai-service && pip install ruff==0.17.8 && ruff check . && python -m pytest -q` |
 | Compose application | `docker compose up --build -d --wait && python3 scripts/smoke.py` |
 
 The database integration tests require a disposable PostgreSQL database in `TEST_CATALOG_DATABASE_URL` and a local Qdrant port in `TEST_QDRANT_PORT`. Tests that need those resources skip when they are absent. CI supplies both.
