@@ -7,7 +7,7 @@ from qdrant_client import models as m
 
 from services import qdrant_store as store
 from services.catalog_index import Catalog
-from services.decisions import values
+from services.decisions import DecisionColumns, values
 from services.discovery import Suggestions
 from services.eligibility import Columns
 from services.entities import Entities
@@ -40,7 +40,8 @@ class Snapshot:
         self.columns = Columns(self.lexical.ids, self.products)
         self.entities = Entities(self.products)
         self.suggestions = Suggestions(self.products)
-        self.decision_values = {pid: values(row) for pid,row in self.products.items()}
+        self.decision_values = {pid: values(row) for pid, row in self.products.items()}
+        self.decision_columns = DecisionColumns(self.columns.ids, self.decision_values)
 
     def neighbors(self, vector, eligible, limit):
         candidates = []

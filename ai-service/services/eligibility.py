@@ -22,6 +22,9 @@ class Columns:
         self.position = {pid: i for i, pid in enumerate(ids)}
         self.size = len(ids)
         self.id_array = np.array(ids, dtype=object)
+        # Position of each ID in sorted order, to break ties the way `sorted(ids)` would.
+        self.rank = np.empty(self.size, dtype=np.int64)
+        self.rank[sorted(range(self.size), key=ids.__getitem__)] = np.arange(self.size)
         rows = [products[pid] for pid in ids]
         self.rows = rows
         self._facets = {}

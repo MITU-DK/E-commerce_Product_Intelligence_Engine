@@ -4,7 +4,7 @@ import pytest
 from pydantic import ValidationError
 
 from services.eligibility import Columns
-from services.decisions import Goal, Scenario, decide, from_filters, values
+from services.decisions import DecisionColumns, Goal, Scenario, decide, from_filters, values
 from services.query_plan import interpret
 from services.ranking import normalize
 
@@ -23,12 +23,14 @@ def catalog(*rows):
             )
         )
         products[row["product_id"]] = row
+    decision_values = {k: values(v) for k, v in products.items()}
     return SimpleNamespace(
         name="v1",
         products=products,
         columns=Columns(list(products), products),
         categories={"Laptop": list(products.values())},
-        decision_values={k: values(v) for k, v in products.items()},
+        decision_values=decision_values,
+        decision_columns=DecisionColumns(list(products), decision_values),
     )
 
 

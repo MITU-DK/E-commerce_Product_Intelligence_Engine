@@ -12,7 +12,7 @@ from time import perf_counter
 from types import SimpleNamespace
 
 from services.eligibility import Columns
-from services.decisions import Scenario, Goal, decide, values
+from services.decisions import DecisionColumns, Scenario, Goal, decide, values
 from services.ranking import normalize
 
 
@@ -38,12 +38,14 @@ def evaluate(path):
         row = normalize(p)
         products[row["product_id"]] = row
         categories[row["category"]].append(row)
+    decision_values = {pid: values(p) for pid, p in products.items()}
     index = SimpleNamespace(
         products=products,
         columns=Columns(list(products), products),
         categories=categories,
         name="offline",
-        decision_values={pid: values(p) for pid, p in products.items()},
+        decision_values=decision_values,
+        decision_columns=DecisionColumns(list(products), decision_values),
     )
     costs = defaultdict(list)
     latency = []
