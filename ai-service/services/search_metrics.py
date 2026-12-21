@@ -14,6 +14,8 @@ from redis import Redis, RedisError
 
 _lock = Lock()
 _cache_errors = 0
+_pruned = 0
+PRUNE_SECONDS = 60
 _DEFAULT_PATH = Path(__file__).resolve().parents[1] / ".local" / "metrics.sqlite3"
 
 
@@ -55,6 +57,9 @@ def connect():
     path.parent.mkdir(parents=True, exist_ok=True)
     db = sqlite3.connect(path, timeout=.3)
     try:
+        # WAL lets readers and one writer overlap, and NORMAL avoids an fsync per search.
+        db.execute("PRAGMA journal_mode=WAL")
+        db.execute("PRAGMA synchronous=NORMAL")
         db.execute("""CREATE TABLE IF NOT EXISTS searches (
             ts INTEGER NOT NULL, results INTEGER, hit INTEGER, elapsed REAL, method TEXT
         )""")
@@ -66,10 +71,13 @@ def connect():
 
 
 def observe(count, hit, milliseconds, method="hybrid"):
+    global _pruned
     now = int(time.time())
     try:
         with closing(connect()) as db, db:
-            db.execute("DELETE FROM searches WHERE ts < ?", (now - 86400,))
+            if now - _pruned >= PRUNE_SECONDS:
+                _pruned = now
+                db.execute("DELETE FROM searches WHERE ts < ?", (now - 86400,))
             db.execute("INSERT INTO searches VALUES (?, ?, ?, ?, ?)",
                        (now, count, hit, milliseconds, method))
     except (sqlite3.Error, OSError):

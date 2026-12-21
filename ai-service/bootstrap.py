@@ -1,4 +1,5 @@
 """Prepare an empty Compose installation without replacing a user's upload."""
+import os
 from pathlib import Path
 
 import uvicorn
@@ -20,4 +21,7 @@ def prepare():
 
 if __name__ == "__main__":
     prepare()
-    uvicorn.run("main:app", host="0.0.0.0", port=8000, access_log=False)
+    os.environ["FACET_WARMUP"] = "1"
+    # Each worker pins its own catalog snapshot, so memory grows with workers. Default to one.
+    workers = max(1, int(os.getenv("SEARCH_WORKERS", "1")))
+    uvicorn.run("main:app", host="0.0.0.0", port=8000, access_log=False, workers=workers)

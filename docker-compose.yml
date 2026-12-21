@@ -7,6 +7,7 @@ x-service: &service
     SEARCH_REDIS_URL: redis://cache:6379
     SEARCH_RERANK: "${SEARCH_RERANK:-auto}"
     RANK_MODEL: "${RANK_MODEL:-}"
+    SEARCH_WORKERS: "${SEARCH_WORKERS:-1}"
     GROQ_API_KEY: "${GROQ_API_KEY:-}"
 services:
   db:

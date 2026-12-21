@@ -1,8 +1,35 @@
+import logging
+import os
+from contextlib import asynccontextmanager
+from threading import Thread
+
 from services.telemetry import attach
 from fastapi import FastAPI
 from routers import health, ingest, embed, search, query, compare, recommendations
 
-app = FastAPI(title="Facet")
+
+def warm():
+    """Pay model and snapshot load costs before the first shopper does. Never blocks or fails startup."""
+    from services import vector_service as vs
+    try:
+        vs.encoder().encode(["warm up"], show_progress_bar=False)
+        if os.getenv("SEARCH_RERANK", "0") in ("auto", "1"):
+            vs.reranker().predict([("warm up", "warm up")])
+        vs.active_snapshot()
+    except LookupError:
+        pass  # An empty installation has nothing to load yet.
+    except Exception:
+        logging.exception("Warm-up failed; the first search will load lazily")
+
+
+@asynccontextmanager
+async def lifespan(_app):
+    if os.getenv("FACET_WARMUP") == "1":
+        Thread(target=warm, daemon=True).start()
+    yield
+
+
+app = FastAPI(title="Facet", lifespan=lifespan)
 
 
 # Register routers
