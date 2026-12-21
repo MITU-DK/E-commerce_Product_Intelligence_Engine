@@ -45,3 +45,17 @@ test('media extraction accepts only http(s) links and ignores non-string specs',
   assert.deepEqual(media, { imageUrl: 'https://cdn.example/x.png', productUrl: null });
   assert.deepEqual(extractMedia(undefined), { imageUrl: null, productUrl: null });
 });
+
+test('decision model presets lock only RAM and use category defaults', async () => {
+  const { preset, initial, fmt, describe, money } = await import('../src/decisions/model.js');
+  const laptop = preset('laptop');
+  assert.deepEqual(Object.keys(laptop.goals), ['price', 'ram', 'weight', 'display']);
+  assert.deepEqual(Object.entries(laptop.goals).filter(([, g]) => g.locked).map(([k]) => k), ['ram']);
+  assert.equal(initial('price', 'phone').target, 18000);
+  assert.equal(initial('price', 'laptop').target, 50000);
+  assert.equal(preset('headphone').goals.price.target, 3000);
+  assert.equal(money(1234567), '₹12,34,567');
+  assert.equal(fmt('weight', 1300), '1300 g');
+  assert.equal(fmt('ram', null), 'Unverified');
+  assert.equal(describe({ price: { op: 'max', target: 56990 }, display: null }), 'Price ≤ ₹56,990 · Any panel');
+});
