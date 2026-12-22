@@ -1,5 +1,4 @@
 import { Link } from 'react-router-dom';
-import { VisualSearch } from '../components/VisualSearch';
 import { Completions, Refinements } from '../components/Discovery';
 import { Search, X } from 'lucide-react';
 import { useRef, useState } from 'react';
@@ -55,7 +54,6 @@ export function SearchPage() {
         <Link className="labLink" to="/decide">
           Explore trade-offs →
         </Link>
-        <VisualSearch run={run} />
       </div>
       <form onSubmit={handleSearch} role="search" className="searchBox">
         <Search aria-hidden size={21} />
@@ -154,11 +152,7 @@ export function SearchPage() {
               <span key={i}>Preferred · {term}</span>
             ))}
           </div>
-          {summary.ranking === 'visual' ? (
-            <p className="mb-5">Matched photo to catalog descriptions · Images stay local.</p>
-          ) : (
-            <Refinements summary={summary} results={results} run={run} />
-          )}
+          <Refinements summary={summary} results={results} run={run} />
           {!results.length && <p>Try a higher budget or remove a requirement.</p>}
           {results.length > 0 && (
             <label className="flex flex-wrap items-center gap-2 pb-4 text-sm">

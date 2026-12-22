@@ -70,7 +70,7 @@ def _converse(complete, session, messages, shown, steps):
                 conversation.append({"role": "tool", "tool_call_id": call["id"],
                                      "content": json.dumps(result, ensure_ascii=False, default=str)})
             continue
-        reply = (message.get("content") or "").strip()
+        reply = (message.get("content") or "").replace("**", "").strip()  # The chat shows plain text.
         if not reply:
             break
         invented = session.evidence.unsupported(reply)
@@ -98,9 +98,18 @@ def _plain_reply(session, latest):
     changes = (session.tradeoffs or {}).get("single_changes") or []
     if not changes:
         return "Nothing in this catalog meets those limits. Try removing one."
-    change = ", ".join(f"{key} {value:g}" if isinstance(value, float) else f"drop {key}"
-                       for key, value in changes[0]["change_to"].items())
-    return f"Nothing meets every limit. Changing {change} would give {changes[0]['matches']} matches."
+    matches = changes[0]["matches"]
+    wanted = " and ".join(_describe(key, value) for key, value in changes[0]["change_to"].items())
+    return f"Nothing meets every limit. {wanted.capitalize()} would give {matches} {'match' if matches == 1 else 'matches'}."
+
+
+def _describe(key, value):
+    if value is None:
+        return f"dropping the {key} requirement"
+    if key == "price":
+        return f"a budget of ₹{value:,.0f}"
+    unit = {"weight": " g", "ram": " GB of RAM", "storage": " GB of storage", "battery": " mAh of battery"}
+    return f"{value:g}{unit[key]}" if key in unit else f"a {key} of {value:g}"
 
 
 def reply(index, search, complete, messages, shown_ids=()):

@@ -47,9 +47,7 @@ app.use((error, req, res, next) => {
     return res
       .status(413)
       .json({
-        error: req.path.endsWith('visual')
-          ? 'Use an image up to 5 MB.'
-          : 'Catalog exceeds the 50 MB limit.',
+        error: 'Catalog exceeds the 50 MB limit.',
       });
   if (error instanceof multer.MulterError)
     return res.status(400).json({ error: 'Upload one catalog file.' });

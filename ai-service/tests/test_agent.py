@@ -138,6 +138,11 @@ def test_without_a_working_model_search_still_answers(model):
     assert answer["source"] == "search" and names(answer) == ["HP Pavilion"]
 
 
+def test_the_fallback_explains_the_smallest_change():
+    answer = ask(None, "laptop under 50000 and under 1.3kg, not HP")
+    assert answer["reply"] == "Nothing meets every limit. A budget of ₹57,990 would give 1 match."
+
+
 def test_bad_tool_calls_are_reported_back_to_the_model():
     model = script(call("delete_catalog"), call("search_products", max_price="cheap"),
                    call("search_products", query="laptop", brand=None), "Here are some laptops.")

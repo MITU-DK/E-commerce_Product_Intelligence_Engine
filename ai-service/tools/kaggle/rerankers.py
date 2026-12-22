@@ -12,6 +12,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import torch
+from huggingface_hub import model_info
 from transformers import AutoModelForSequenceClassification, AutoTokenizer, get_linear_schedule_with_warmup
 
 SMOKE = False
@@ -86,7 +87,7 @@ def fit(job, train, targets, tune):
             if step % 200 == 0:
                 print(job["name"], f"step {step}/{steps} loss {loss.item():.4f} {time.time() - started:.0f}s", flush=True)
         print(job["name"], "epoch", epoch + 1, "tune nDCG@10", evaluate(predict(model, tokenizer, tune, job["length"]), tune), flush=True)
-    result = {"base": job["base"], "revision": model.config._commit_hash, "length": job["length"],
+    result = {"base": job["base"], "revision": model_info(job["base"]).sha, "length": job["length"],
               "tune_ndcg_before": before, "tune_ndcg_after": evaluate(predict(model, tokenizer, tune, job["length"]), tune),
               "seconds": round(time.time() - started)}
     model.save_pretrained(OUT / job["name"])

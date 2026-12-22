@@ -12,6 +12,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import torch
+from huggingface_hub import model_info
 from sentence_transformers import SentenceTransformer
 from transformers import get_linear_schedule_with_warmup
 
@@ -102,7 +103,7 @@ def fit(name, base, rows, evaluation):
             if step % 200 == 0:
                 print(name, f"step {step}/{steps} loss {loss.item():.4f} {time.time() - started:.0f}s", flush=True)
         print(name, "epoch", epoch + 1, evaluate(model, *evaluation), flush=True)
-    result = {"base": base, "length": LENGTH, "examples": len(rows), "before": before,
+    result = {"base": base, "revision": model_info(base).sha, "length": LENGTH, "examples": len(rows), "before": before,
               "after": evaluate(model, *evaluation), "seconds": round(time.time() - started)}
     model.save(str(OUT / name))
     return result

@@ -1,11 +1,8 @@
 from types import SimpleNamespace
-import pytest
 
 from services.search.eligibility import Columns
 from services.search.discovery import Selection, Suggestions, refine, translate
 from services.search.query_plan import interpret
-from services.search.reviews import summarize
-from services.search.vision import decode
 
 ROWS = {
     i: dict(
@@ -69,14 +66,6 @@ def test_autocomplete_corrects_typos_and_folds_case():
 def test_autocomplete_returns_six_distinct_titles():
     found = suggest(*(f"Laptop {i}" for i in range(4)), *(f"Dell Laptop {i}" for i in range(9))).complete("laptop")
     assert len(found) == len(set(found)) == 6 and found[:4] == [f"Laptop {i}" for i in range(4)]
-
-
-def test_review_evidence_and_invalid_photo():
-    summary = summarize(["Great screen but weak battery", "Battery is not good.", "unknown"])
-    assert summary["Battery"]["negative"] == 2
-    assert summary["Display"]["positive"] == 1
-    with pytest.raises(ValueError):
-        decode(b"no pixels")
 
 
 def test_learned_ranker_sees_retrieval_scores():

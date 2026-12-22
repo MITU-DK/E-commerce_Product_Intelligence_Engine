@@ -132,7 +132,6 @@ export function ProductRow({ product, query, preference }) {
               <strong>{price}</strong>
               {compare}
             </div>
-            {product.specs.reviews && <Reviews product={product} />}
             {product.description && <p>{product.description}</p>}
             {productUrl && (
               <a href={productUrl} target="_blank" rel="noopener noreferrer">
@@ -170,36 +169,5 @@ export function ProductRow({ product, query, preference }) {
         </div>
       </dialog>
     </article>
-  );
-}
-
-function Reviews({ product }) {
-  const [aspects, set] = useState(null);
-  const [error, fail] = useState('');
-  async function read(e) {
-    if (!e.currentTarget.open || aspects) return;
-    fail('');
-    try {
-      const params = new URLSearchParams({ product: product.id, version: product.version });
-      set((await request('reviews?' + params)).aspects);
-    } catch (err) {
-      fail(err.message);
-    }
-  }
-  return (
-    <details onToggle={read}>
-      <summary>Review insights</summary>
-      <p>Rule-based counts of positive and negative mentions. Demo reviews are illustrative.</p>
-      {error && <p role="alert">{error}</p>}
-      {aspects && !Object.keys(aspects).length && <p>No clear mentions found.</p>}
-      {Object.entries(aspects || {}).map(([topic, value]) => (
-        <div key={topic} className="border-t border-black/10 py-2">
-          <strong>{topic}</strong> · {value.positive} positive · {value.negative} negative
-          {Object.entries(value.examples).map(([kind, line]) => (
-            <p key={kind}>“{line}”</p>
-          ))}
-        </div>
-      ))}
-    </details>
   );
 }

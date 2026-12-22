@@ -25,23 +25,14 @@ export const useSearch = () => {
     run(state.query);
   };
 
-  const run = async (query, selection = {}, history = [], photo = null) => {
+  const run = async (query, selection = {}, history = []) => {
     if (state.isLoading || !query.trim()) return;
     setQuery(query);
 
     const requestId = Symbol();
     dispatch({ type: 'SEARCH_START', requestId });
     try {
-      const data = photo
-        ? {
-            ...photo,
-            query,
-            ranking: 'visual',
-            eligible: photo.results.length,
-            filters: { category: query },
-            elapsed: photo.elapsed,
-          }
-        : await request('search', { json: { query, selection, top_k: 12 } });
+      const data = await request('search', { json: { query, selection, top_k: 12 } });
       // A different tab may have published a new catalog between queries.
       if (compare.state.selectedProducts.some((product) => product.version !== data.version)) {
         compare.dispatch({ type: 'CLEAR_COMPARE' });

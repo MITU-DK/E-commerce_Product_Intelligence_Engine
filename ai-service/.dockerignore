@@ -10,7 +10,6 @@
 !fetch_models.py
 **/__pycache__
 **/*.pyc
-!vision_weights.py
 !requirements-features.txt
 !models/
 models/*

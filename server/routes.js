@@ -7,7 +7,6 @@ import { forward } from './aiClient.js';
 
 const MB = 1024 * 1024;
 const catalogUpload = multer({ storage: multer.memoryStorage(), limits: { files: 1, fields: 0, fileSize: 50 * MB } });
-const imageUpload = multer({ limits: { fileSize: 5 * MB, files: 1, fields: 0 } });
 
 // Per client address and minute. Set a variable to 0 to disable (load tests do).
 const perMinute = (name, fallback) => {
@@ -60,20 +59,12 @@ function agent(req, res) {
   return forward(res, 'agent', { json: { messages, shown: shown ?? [] }, timeout: 60000 });
 }
 
-function visual(req, res) {
-  if (!req.file) return res.status(400).json({ error: 'Select an image.' });
-  const form = new FormData();
-  form.append('file', new Blob([req.file.buffer]), 'upload');
-  return forward(res, 'visual', { form });
-}
-
 export const routes = Router();
 routes.get('/catalog/overview', (req, res) => {
   res.set('Cache-Control', 'no-store');
   return get(res, 'catalog/overview', { category: req.query.category ?? '', offset: req.query.offset ?? 0 });
 });
 routes.get('/suggest', (req, res) => get(res, 'suggest', { q: req.query.q ?? '' }));
-routes.get('/reviews', (req, res) => get(res, 'reviews', { product: req.query.product, version: req.query.version }));
 routes.get('/search/stats', (_req, res) => {
   res.set('Cache-Control', 'no-store');
   return get(res, 'search/stats', {}, { timeout: 4000 });
@@ -84,7 +75,6 @@ routes.post('/recommendations', searchLimit, (req, res) => forward(res, 'recomme
 routes.post('/decisions', searchLimit, (req, res) => forward(res, 'decisions', { json: req.body ?? {} }));
 routes.post('/compare', heavyLimit, compare);
 routes.post('/agent', heavyLimit, agent);
-routes.post('/visual', heavyLimit, imageUpload.single('file'), visual);
 
 // Administrator routes (app.js applies the role check).
 routes.post('/upload-catalog', catalogUpload.single('file'), upload);
