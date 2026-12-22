@@ -1,143 +1,79 @@
 {
-  "what": "The production parser, filters, retrieval and ranking over the full catalog. Held-out ESCI test queries, never used for training or tuning.",
   "source": "https://github.com/amazon-science/esci-data/tree/7916cdf6ab75a462e77f20ab40428a10923998d5",
+  "split": "test",
   "catalog_products": 247190,
   "queries": 8956,
   "judged_pairs": 181701,
-  "metric_notes": "nDCG@10 with gains 2^grade-1 (exact 3, substitute 2, complement 1, irrelevant 0). Products nobody judged count as irrelevant, so every figure is a lower bound. Latency: one query at a time, in process, excluding HTTP.",
-  "machine": "Core i7-12700H laptop, 20 threads, 14 GiB RAM shared with a desktop session; client on the same host; OMP_NUM_THREADS=2 per process",
-  "current": {
-    "methods": {
-      "keyword": {
-        "ndcg_at_10": 0.3662,
-        "exact_recall_at_10": 0.3501,
-        "queries_with_an_exact_match": 0.7142,
-        "judged_at_10": 0.3889,
-        "p50_ms": 0.5,
-        "p95_ms": 0.9
-      },
-      "dense": {
-        "ndcg_at_10": 0.3355,
-        "exact_recall_at_10": 0.3178,
-        "queries_with_an_exact_match": 0.6977,
-        "judged_at_10": 0.3508,
-        "p50_ms": 9.4,
-        "p95_ms": 13.4
-      },
-      "hybrid": {
-        "ndcg_at_10": 0.38,
-        "exact_recall_at_10": 0.366,
-        "queries_with_an_exact_match": 0.7519,
-        "judged_at_10": 0.4024,
-        "p50_ms": 9.7,
-        "p95_ms": 13.8
-      },
-      "adaptive": {
-        "ndcg_at_10": 0.4311,
-        "exact_recall_at_10": 0.4102,
-        "queries_with_an_exact_match": 0.7847,
-        "judged_at_10": 0.4452,
-        "p50_ms": 94.9,
-        "p95_ms": 114.9
-      },
-      "learned": {
-        "ndcg_at_10": 0.3971,
-        "exact_recall_at_10": 0.3836,
-        "queries_with_an_exact_match": 0.7637,
-        "judged_at_10": 0.4085,
-        "p50_ms": 14.6,
-        "p95_ms": 17.5
-      }
+  "methods": {
+    "keyword": {
+      "ndcg_at_10": 0.3662,
+      "exact_recall_at_10": 0.3501,
+      "queries_with_an_exact_match": 0.7142,
+      "judged_at_10": 0.3889,
+      "p50_ms": 0.4,
+      "p95_ms": 1.0
     },
-    "gain_over_keyword": {
-      "dense": {
-        "ndcg_gain": -0.0308,
-        "interval_95": [
-          -0.0355,
-          -0.0263
-        ]
-      },
-      "hybrid": {
-        "ndcg_gain": 0.0138,
-        "interval_95": [
-          0.0108,
-          0.0166
-        ]
-      },
-      "adaptive": {
-        "ndcg_gain": 0.0648,
-        "interval_95": [
-          0.0614,
-          0.0682
-        ]
-      },
-      "learned": {
-        "ndcg_gain": 0.0309,
-        "interval_95": [
-          0.0275,
-          0.0343
-        ]
-      }
+    "dense": {
+      "ndcg_at_10": 0.4158,
+      "exact_recall_at_10": 0.405,
+      "queries_with_an_exact_match": 0.7672,
+      "judged_at_10": 0.4175,
+      "p50_ms": 11.5,
+      "p95_ms": 15.2
+    },
+    "hybrid": {
+      "ndcg_at_10": 0.428,
+      "exact_recall_at_10": 0.4171,
+      "queries_with_an_exact_match": 0.7936,
+      "judged_at_10": 0.4421,
+      "p50_ms": 13.5,
+      "p95_ms": 17.5
+    },
+    "adaptive": {
+      "ndcg_at_10": 0.4589,
+      "exact_recall_at_10": 0.4423,
+      "queries_with_an_exact_match": 0.8048,
+      "judged_at_10": 0.4591,
+      "p50_ms": 91.0,
+      "p95_ms": 105.2
+    },
+    "learned": {
+      "ndcg_at_10": 0.4357,
+      "exact_recall_at_10": 0.4255,
+      "queries_with_an_exact_match": 0.7886,
+      "judged_at_10": 0.4322,
+      "p50_ms": 16.5,
+      "p95_ms": 23.0
     }
   },
-  "before_this_change": {
-    "commit": "df5fc90",
-    "methods": {
-      "keyword": {
-        "ndcg_at_10": 0.3634,
-        "exact_recall_at_10": 0.3474,
-        "queries_with_an_exact_match": 0.7085,
-        "judged_at_10": 0.3857,
-        "p50_ms": 0.4,
-        "p95_ms": 0.8
-      },
-      "hybrid": {
-        "ndcg_at_10": 0.3767,
-        "exact_recall_at_10": 0.3631,
-        "queries_with_an_exact_match": 0.7472,
-        "judged_at_10": 0.3987,
-        "p50_ms": 10.1,
-        "p95_ms": 13.9
-      },
-      "adaptive": {
-        "ndcg_at_10": 0.3814,
-        "exact_recall_at_10": 0.361,
-        "queries_with_an_exact_match": 0.743,
-        "judged_at_10": 0.4002,
-        "p50_ms": 11.7,
-        "p95_ms": 15.0
-      },
-      "learned": {
-        "ndcg_at_10": 0.3546,
-        "exact_recall_at_10": 0.3416,
-        "queries_with_an_exact_match": 0.716,
-        "judged_at_10": 0.3631,
-        "p50_ms": 12.2,
-        "p95_ms": 15.7
-      }
+  "gain_over_keyword": {
+    "dense": {
+      "ndcg_gain": 0.0496,
+      "interval_95": [
+        0.0444,
+        0.0545
+      ]
     },
-    "gain_over_keyword": {
-      "hybrid": {
-        "ndcg_gain": 0.0133,
-        "interval_95": [
-          0.0103,
-          0.0161
-        ]
-      },
-      "adaptive": {
-        "ndcg_gain": 0.0179,
-        "interval_95": [
-          0.0153,
-          0.0206
-        ]
-      },
-      "learned": {
-        "ndcg_gain": -0.0089,
-        "interval_95": [
-          -0.0123,
-          -0.0053
-        ]
-      }
+    "hybrid": {
+      "ndcg_gain": 0.0618,
+      "interval_95": [
+        0.0587,
+        0.0648
+      ]
+    },
+    "adaptive": {
+      "ndcg_gain": 0.0927,
+      "interval_95": [
+        0.0886,
+        0.097
+      ]
+    },
+    "learned": {
+      "ndcg_gain": 0.0695,
+      "interval_95": [
+        0.065,
+        0.074
+      ]
     }
   }
 }

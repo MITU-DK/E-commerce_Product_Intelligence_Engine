@@ -19,18 +19,25 @@ The [evaluation](../ai-service/tools/evaluate_esci.py) runs the production parse
 
 | Ranking, 8,956 held-out queries | nDCG@10 | Exact-match recall@10 | Queries with an exact match in top 10 | Median latency |
 | --- | ---: | ---: | ---: | ---: |
-| BM25 keyword | 0.366 | 35.0% | 71.4% | 0.5 ms |
-| MiniLM vectors | 0.336 | 31.8% | 69.8% | 9.4 ms |
-| Hybrid (reciprocal rank fusion) | 0.380 | 36.6% | 75.2% | 9.7 ms |
-| LambdaMART on retrieval scores | 0.397 | 38.4% | 76.4% | 14.6 ms |
-| **LambdaMART, then cross-encoder on the top 20 (default)** | **0.431** | **41.0%** | **78.5%** | 94.9 ms |
-| Default before this work | 0.381 | 36.1% | 74.3% | 11.7 ms |
+| BM25 keyword | 0.366 | 35.0% | 71.4% | 0.4 ms |
+| Vectors, fine-tuned encoder | 0.416 | 40.5% | 76.7% | 11.5 ms |
+| Hybrid (reciprocal rank fusion) | 0.428 | 41.7% | 79.4% | 13.5 ms |
+| LambdaMART on retrieval scores | 0.436 | 42.6% | 78.9% | 16.5 ms |
+| **LambdaMART, then cross-encoder on the top 20 (default)** | **0.459** | **44.2%** | **80.5%** | 91 ms |
+| Default with the off-the-shelf MiniLM encoder | 0.431 | 41.0% | 78.5% | |
+| Default before both changes | 0.381 | 36.1% | 74.3% | |
 
-The default is 17.7% above BM25 (95% bootstrap interval for the gain 0.061 to 0.068) and 13% above the previous default. The bundled LambdaMART model used to lower full-catalog quality, from 0.377 to 0.355, because it had been trained and evaluated only on short preselected lists. It now also reads the BM25 score and cosine similarity of each candidate. The previous policy sent only queries with words such as "for" or "gaming" to the cross-encoder and assumed 40 ms per product. The cross-encoder actually takes about 4 ms per product with int8 weights and 64-token inputs, so the policy now measures the cost and refines whenever the budget allows. Retrieval alone runs in about 10 ms at this size.
+The default is 25% above BM25 (95% bootstrap interval for the gain 0.089 to 0.097). Two changes produced it.
 
-These are lower bounds, because products nobody graded count as irrelevant. Grades are 3, 2, 1 and 0 for exact, substitute, complement and irrelevant, with gains of 2^grade − 1. The [recorded run](../benchmarks/esci-search.json) includes both versions and all methods. Latency is in process, one query at a time, without HTTP. The same data showed parser mistakes that synthetic laptops never would. Horsepower was read as the HP brand, "Air Max 90" as a price limit, "phone case" as a filter for phones, and "sneakers" was corrected to "speakers". These are fixed and tested.
+**Ranking.** The bundled LambdaMART model used to lower full-catalog quality, from 0.377 to 0.355, because it had been trained and evaluated only on short preselected lists. It now also reads the BM25 score and cosine similarity of each candidate. The previous policy sent only queries with words such as "for" or "gaming" to the cross-encoder and assumed 40 ms per product. The cross-encoder actually takes about 4 ms per product with int8 weights and 64-token inputs, so the policy now measures the cost and refines whenever the budget allows. This took the default from 0.381 to 0.431.
 
-To reproduce, download the two parquet files below into `ai-service/.local/esci`, start a local Qdrant on a spare port and run from `ai-service`. Embedding the catalog takes about 25 minutes on a laptop CPU and is cached in `.local/esci-eval`.
+**Encoder.** [gte-small was fine-tuned](https://huggingface.co/Mitu-kumar/facet-gte-small-esci) on 137,988 (query, exact product) pairs, with products that raters judged irrelevant as hard negatives, on a Kaggle T4 ([training job](../ai-service/tools/kaggle/embedders.py)). Test queries, tuning queries and the ranker's own training queries were all left out. On the 1,000 tuning queries the full pipeline went from 0.408 to 0.443, and the test run then confirmed 0.459. Fine-tuned MiniLM and BGE-small scored lower than gte-small.
+
+**What did not help.** Cross-encoders [fine-tuned the same way](../ai-service/tools/kaggle/rerankers.py), including ones distilled from a DeBERTa-v3 teacher, ordered each query's judged products much better (nDCG@10 0.786 to 0.830) but did not improve full-catalog search (0.443 original, 0.431 and 0.433 trained, on the tuning queries). Their results held more products nobody had judged, which may explain part of it. The original cross-encoder stayed.
+
+These are lower bounds, because products nobody graded count as irrelevant. Grades are 3, 2, 1 and 0 for exact, substitute, complement and irrelevant, with gains of 2^grade − 1. The [recorded run](../benchmarks/esci-search.json) includes all methods. Latency is in process, one query at a time, without HTTP. The same data showed parser mistakes that synthetic laptops never would. Horsepower was read as the HP brand, "Air Max 90" as a price limit, "phone case" as a filter for phones, and "sneakers" was corrected to "speakers". These are fixed and tested.
+
+To reproduce, download the two parquet files below into `ai-service/.local/esci`, start a local Qdrant on a spare port and run from `ai-service`. Embedding the catalog takes about 35 minutes on a laptop CPU and is cached in `.local/esci-eval`.
 
 ```sh
 pip install duckdb==2.0.1
@@ -39,7 +46,7 @@ for part in examples products; do
   file="shopping_queries_dataset_${part}.parquet"
   curl -fL --retry 3 "https://media.githubusercontent.com/media/amazon-science/esci-data/7916cdf6ab75a462e77f20ab40428a10923998d5/shopping_queries_dataset/$file" -o ".local/esci/$file"
 done
-python -m tools.train_esci                           # refit models/esci.txt in about 90 s
+python -m tools.train_esci                           # refit models/esci.txt
 python -m tools.evaluate_esci --port 6333 --split test
 ```
 
@@ -49,17 +56,18 @@ python -m tools.evaluate_esci --port 6333 --split test
 
 | 247,190 products, closed loop | Searches/s | p50 | p95 | p99 |
 | --- | ---: | ---: | ---: | ---: |
-| Default, one process, one client | 8.8 | 115 ms | 133 ms | 154 ms |
-| Default, one process, 8 clients | 42.2 | 151 ms | 404 ms | 567 ms |
-| Default, four processes, 16 clients | 83.0 | 163 ms | 391 ms | 778 ms |
-| LambdaMART only, four processes, 16 clients | 134.0 | 117 ms | 167 ms | 191 ms |
-| Previous default, four processes, 16 clients | 105.5 | 68 ms | 337 ms | 423 ms |
+| Default, one process, one client | 8.9 | 115 ms | 127 ms | 133 ms |
+| Default, one process, 8 clients | 44.3 | 153 ms | 342 ms | 480 ms |
+| Default, four processes, 16 clients | 87.3 | 160 ms | 341 ms | 510 ms |
+| LambdaMART only, four processes, 16 clients | 96.7 | 175 ms | 232 ms | 282 ms |
 
-The cross-encoder costs throughput. When the 150 ms budget runs short, the policy refines fewer products, then none, so latency stays bounded. At 16 clients about half the searches were refined. With the previous 350 ms budget the same load reached 43.7 searches/s at 676 ms p95. Set `SEARCH_RERANK=learned` for the fastest mode, which still beats the previous default on quality (0.397 against 0.381).
+The cross-encoder costs throughput. When the 150 ms budget runs short, the policy refines fewer products, then none, so latency stays bounded, and quality under load is lower than the sequential table above. Four processes held 6.5 GB of resident memory, because each loads its own copy of the index.
+
+The fine-tuned encoder is twice as deep as MiniLM. With MiniLM the fast mode reached 134 searches/s at 167 ms p95, at a quality of 0.397 against 0.436 now. Set `SEARCH_RERANK=learned` for that mode.
 
 Autocomplete fuzzy-matched every title on each keystroke. It took 377 ms at the median and 1.2 s at p95 at this size. It now reads a word index and answers in 4 ms at the median and 7.6 ms at p95 over HTTP, and it also corrects typos.
 
-In a 300-second run with 8 clients, three catalog updates were published while traffic continued. All 10,352 searches succeeded. Resident memory rose while a second version was pinned, then stayed flat at about 3.4 GB, so there is no sign of a leak. The slowest search took 15.7 s, because every request waited for the new 247,190-product version to load. Searches now wait at most one second for a new version and otherwise use the previous one. A repeat run had a maximum of 2.5 s and again no failures.
+In a 300-second run with 8 clients, using the earlier MiniLM encoder, three catalog updates were published while traffic continued. All 10,352 searches succeeded. Resident memory rose while a second version was pinned, then stayed flat at about 3.4 GB, so there is no sign of a leak. The slowest search took 15.7 s, because every request waited for the new 247,190-product version to load. Searches now wait at most one second for a new version and otherwise use the previous one. A repeat run had a maximum of 2.5 s and again no failures.
 
 ## Retrieval at 100,000 synthetic products
 

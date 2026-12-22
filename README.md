@@ -11,8 +11,9 @@
 
 | | |
 | --- | --- |
-| Search quality | nDCG@10 0.431 on 8,956 held-out Amazon ESCI queries over 247,190 real products, against 0.366 for BM25 and 0.381 for the previous version. |
-| Search speed | 83 searches/s with four processes at 247,190 products, or 134/s with the fast ranking mode. Retrieval alone takes about 10 ms. Autocomplete went from 377 ms to 4 ms. |
+| Search quality | nDCG@10 0.459 on 8,956 held-out Amazon ESCI queries over 247,190 real products, 25% above BM25 (0.366). |
+| Own embedding model | [gte-small fine-tuned on shopping queries](https://huggingface.co/Mitu-kumar/facet-gte-small-esci), published on Hugging Face. |
+| Search speed | 87 searches/s with four processes at 247,190 products, or 97/s with the fast ranking mode (nDCG@10 0.436). Autocomplete went from 377 ms to 4 ms. |
 | Assistant | On 24 scripted conversations: none of the 20 with limits showed a product breaking one, and none missed every valid product. Median reply 2.5 s. The cases were also used to fix it, so this is a regression check, not a held-out score. |
 | Synthetic scale | At 100,000 generated products, profiling took one process from 7 to 49 searches/s and p95 from 1,546 to 322 ms. |
 | Decision lab at 100,000 offers | 156 ms, against 1.97 s. Results are checked identical to the earlier implementation on random scenarios. |
@@ -28,7 +29,7 @@ From the repository root, with Docker and Compose v2 installed, run
 docker compose up --build -d --wait
 ```
 
-Open **[localhost:8080](http://localhost:8080)**. The first build needs internet access to fetch packages and two pinned model snapshots. Inference runs on CPU. No API key, GPU or manual import is required. The assistant's language model is the one optional external service.
+Open **[localhost:8080](http://localhost:8080)**. The first build needs internet access to fetch packages and two pinned model snapshots (one of them the fine-tuned encoder). Inference runs on CPU. No API key, GPU or manual import is required. The assistant's language model is the one optional external service.
 
 - **Assistant** takes a plain request such as `laptop for college under 60k, not HP`, searches, explains trade-offs when nothing fits and answers follow-ups. It needs `GROQ_API_KEY`; without it you get a plain search.
 - **Search** for `laptop excluding HP, preferably Lenovo, under 60k`. Inspect the hard filters and the softer brand preference. Open a product for specs and alternatives.
@@ -76,12 +77,12 @@ Browser ── React served by Nginx ── /api ── Express gateway ── F
 | `server/` | Express gateway. Accounts, sessions, administrator roles, rate limits and request IDs. It validates and forwards. All search rules live in Python. |
 | `ai-service/routers/` | Thin FastAPI routes: `agent`, `search`, `catalog`, `decisions`, `recommendations`, `ingest`, `jobs`, `compare`. |
 | `ai-service/services/agent/` | The shopping assistant: tool loop, stated limits, figure checking and model fallback. |
-| `ai-service/services/search/` | Query parsing, hybrid retrieval (BM25 + MiniLM, reciprocal rank fusion), reranking policy, eligibility columns and the decision engine. |
+| `ai-service/services/search/` | Query parsing, hybrid retrieval (BM25 + embeddings, reciprocal rank fusion), reranking policy, eligibility columns and the decision engine. |
 | `ai-service/services/catalog/` | PostgreSQL revisions and jobs, Qdrant publication as immutable layers, and cleanup of retired layers. |
 | `ai-service/services/infra/` | Metrics, tracing, request-ID logging, result cache and the optional Groq assistant. |
 | `ai-service/tools/` | Evaluation, training and benchmark scripts. Run them with `python -m tools.<name>` from `ai-service`. |
 
-**Retrieval.** The [query parser](ai-service/services/search/query_plan.py) corrects typos against the catalog’s own vocabulary, normalizes units, tells an accessory from the device it fits, and separates exclusions, requirements and preferences. [Hybrid retrieval](ai-service/services/search/snapshot.py) fuses in-memory BM25 with MiniLM vector search. Hard constraints are evaluated for the whole snapshot at once by [precomputed columns](ai-service/services/search/eligibility.py). Ranking has [two stages](ai-service/services/search/ranking_policy.py). A LambdaMART model orders every candidate from title overlap and both retrieval scores in a few milliseconds. A cross-encoder then refines the top 20. The policy tracks what the cross-encoder costs per product, so under load it refines fewer products and then none, and search stays responsive. [Autocomplete](ai-service/services/search/discovery.py) reads a word index and corrects typos.
+**Retrieval.** The [query parser](ai-service/services/search/query_plan.py) corrects typos against the catalog’s own vocabulary, normalizes units, tells an accessory from the device it fits, and separates exclusions, requirements and preferences. [Hybrid retrieval](ai-service/services/search/snapshot.py) fuses in-memory BM25 with vector search from a [fine-tuned gte-small encoder](https://huggingface.co/Mitu-kumar/facet-gte-small-esci). Hard constraints are evaluated for the whole snapshot at once by [precomputed columns](ai-service/services/search/eligibility.py). Ranking has [two stages](ai-service/services/search/ranking_policy.py). A LambdaMART model orders every candidate from title overlap and both retrieval scores in a few milliseconds. A cross-encoder then refines the top 20. The policy tracks what the cross-encoder costs per product, so under load it refines fewer products and then none, and search stays responsive. [Autocomplete](ai-service/services/search/discovery.py) reads a word index and corrects typos.
 
 **Publication.** [PostgreSQL](ai-service/services/catalog/postgres_catalog.py) holds catalog revisions and durable jobs. A worker claims a job under an advisory lock and [indexes](ai-service/services/catalog/catalog_index.py) outside any transaction. Small changes become a new Qdrant layer with deletion markers, and a full snapshot bounds the chain at five layers. Readers pin one snapshot and the active alias switches atomically. After each publication, layers that neither the new nor the previous version builds on are deleted. The same worker resumes pending jobs after interruptions.
 
