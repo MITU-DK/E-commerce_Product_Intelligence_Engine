@@ -1,0 +1,79 @@
+{
+  "source": "https://github.com/amazon-science/esci-data/tree/7916cdf6ab75a462e77f20ab40428a10923998d5",
+  "split": "test",
+  "catalog_products": 247190,
+  "queries": 8956,
+  "judged_pairs": 181701,
+  "methods": {
+    "keyword": {
+      "ndcg_at_10": 0.3662,
+      "exact_recall_at_10": 0.3501,
+      "queries_with_an_exact_match": 0.7142,
+      "judged_at_10": 0.3889,
+      "p50_ms": 0.5,
+      "p95_ms": 0.9
+    },
+    "dense": {
+      "ndcg_at_10": 0.4155,
+      "exact_recall_at_10": 0.4045,
+      "queries_with_an_exact_match": 0.7677,
+      "judged_at_10": 0.4173,
+      "p50_ms": 13.8,
+      "p95_ms": 16.9
+    },
+    "hybrid": {
+      "ndcg_at_10": 0.428,
+      "exact_recall_at_10": 0.4171,
+      "queries_with_an_exact_match": 0.7933,
+      "judged_at_10": 0.4422,
+      "p50_ms": 14.1,
+      "p95_ms": 18.1
+    },
+    "learned": {
+      "ndcg_at_10": 0.4356,
+      "exact_recall_at_10": 0.4254,
+      "queries_with_an_exact_match": 0.7878,
+      "judged_at_10": 0.4322,
+      "p50_ms": 18.8,
+      "p95_ms": 22.0
+    },
+    "adaptive ms-marco-MiniLM-L-6-v2 w2": {
+      "ndcg_at_10": 0.4588,
+      "exact_recall_at_10": 0.4422,
+      "queries_with_an_exact_match": 0.804,
+      "judged_at_10": 0.4592,
+      "p50_ms": 76.4,
+      "p95_ms": 99.2
+    }
+  },
+  "gain_over_keyword": {
+    "dense": {
+      "ndcg_gain": 0.0493,
+      "interval_95": [
+        0.0441,
+        0.0542
+      ]
+    },
+    "hybrid": {
+      "ndcg_gain": 0.0617,
+      "interval_95": [
+        0.0586,
+        0.0649
+      ]
+    },
+    "learned": {
+      "ndcg_gain": 0.0694,
+      "interval_95": [
+        0.0649,
+        0.0739
+      ]
+    },
+    "adaptive ms-marco-MiniLM-L-6-v2 w2": {
+      "ndcg_gain": 0.0926,
+      "interval_95": [
+        0.0885,
+        0.0968
+      ]
+    }
+  }
+}

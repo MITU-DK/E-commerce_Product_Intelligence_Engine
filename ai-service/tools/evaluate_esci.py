@@ -9,6 +9,7 @@ import random
 import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 from unittest.mock import patch
 
 import numpy as np
@@ -17,6 +18,7 @@ from qdrant_client import QdrantClient, models as m
 import config
 from services.catalog import catalog_index
 from services.catalog import qdrant_store as store
+from services.search import ranking_policy
 from services.search.query_plan import interpret
 from services.search.ranking_policy import RankingPolicy
 from services.search.search_service import DEFAULT_BUDGET_MS
@@ -42,7 +44,16 @@ def interval(difference):
     return [round(float(value), 4) for value in np.percentile(means, [2.5, 97.5])]
 
 
-def run(db, methods, split, limit, threads):
+def use_reranker(model, weight):
+    """Swap the cross-encoder and its blend weight, and forget the old model's measured cost."""
+    config.RERANKER_MODEL_NAME = model
+    ranking_policy.CROSS_ENCODER_WEIGHT = weight
+    store.reranker.cache_clear()
+    ranking_policy.COST.milliseconds = ranking_policy.RerankCost().milliseconds
+    store.reranker().predict([("warm up", "warm up")])
+
+
+def run(db, methods, split, limit, threads, rerankers=(), weights=()):
     items, splits = load()
     encoder = CachedEncoder(items)
     published = catalog_index.publish(db, items, encoder)
@@ -53,7 +64,7 @@ def run(db, methods, split, limit, threads):
         queries = random.Random(1).sample(queries, limit)
 
     def search(query, method):
-        strategy, mode = METHODS[method]
+        strategy, mode = METHODS[method.split(" ")[0]]
         started = time.perf_counter()
         plan = interpret(query, frequency=index.lexical.frequency)
         hits = index.retrieve(plan["retrieval_query"], plan["filters"], TOP, strategy=strategy, model=model,
@@ -62,8 +73,15 @@ def run(db, methods, split, limit, threads):
 
     if "adaptive" in methods:
         store.reranker().predict([("warm up", "warm up")])
+    variants = {}
+    if rerankers:
+        methods = [method for method in methods if method != "adaptive"]
+        variants = {f"adaptive {Path(model).name} w{weight:g}": (model, weight)
+                    for model in rerankers for weight in weights or [ranking_policy.CROSS_ENCODER_WEIGHT]}
     report, scores = {}, {}
-    for method in methods:
+    for method in [*methods, *variants]:
+        if method in variants:
+            use_reranker(*variants[method])
         search("warm up", method)
         # More threads slow each query down, so the adaptive budget would rerank fewer products.
         times = [search(query, method)[1] for query, _ in random.Random(2).sample(queries, min(200, len(queries)))]
@@ -92,13 +110,15 @@ if __name__ == "__main__":
     cli.add_argument("--limit", type=int, default=0)
     cli.add_argument("--threads", type=int, default=1)
     cli.add_argument("--out")
+    cli.add_argument("--rerankers", nargs="+", default=[], help="Compare the adaptive method across these models.")
+    cli.add_argument("--weights", nargs="+", type=float, default=[])
     args = cli.parse_args()
     namespace = "esci_" + uuid.uuid4().hex[:8]
     database = QdrantClient(host="127.0.0.1", port=args.port, timeout=120)
     with patch.object(config, "COLLECTION_NAME", namespace), patch.object(store, "ALIAS", namespace + "_active"), \
             patch.object(catalog_index, "BATCH", 500):
         try:
-            result = run(database, args.methods, args.split, args.limit, args.threads)
+            result = run(database, args.methods, args.split, args.limit, args.threads, args.rerankers, args.weights)
         finally:
             if store.current(database):
                 database.update_collection_aliases(change_aliases_operations=[
