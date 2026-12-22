@@ -29,7 +29,7 @@ def reranker():
     import torch
     from sentence_transformers import CrossEncoder
     root = os.getenv("MODEL_DIR")
-    model = CrossEncoder(os.path.join(root, "reranker") if root else "cross-encoder/ms-marco-MiniLM-L-6-v2")
+    model = CrossEncoder(os.path.join(root, "reranker") if root else config.RERANKER_MODEL_NAME)
     # Names come first in a document. Longer inputs cost time and did not rank better on ESCI tuning queries.
     model.max_length = 64
     # Int8 weights take about a third off CPU time. Scores correlate 0.99 with the original model.

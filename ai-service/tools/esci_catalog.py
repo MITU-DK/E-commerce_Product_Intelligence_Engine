@@ -14,6 +14,7 @@ from pathlib import Path
 import duckdb
 import numpy as np
 
+import config
 from services.catalog import qdrant_store as store
 from services.search.ranking import catalog_metadata, digest, document, normalize
 
@@ -87,7 +88,9 @@ class CachedEncoder:
     def __init__(self, items):
         self.model = store.encoder()
         texts = sorted({document(normalize(item)) for item in items}, key=lambda text: (len(text), text))
-        folder = CACHE / digest(texts)[:16]
+        # Vectors from one model must never be read back as another's.
+        name = config.EMBEDDING_MODEL_NAME
+        folder = CACHE / digest(texts if name == "all-MiniLM-L6-v2" else [name, texts])[:16]
         folder.mkdir(parents=True, exist_ok=True)
         blocks = []
         for start in range(0, len(texts), CHUNK):

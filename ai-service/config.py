@@ -12,7 +12,9 @@ QDRANT_API_KEY = os.getenv("QDRANT_API_KEY")
 COLLECTION_NAME = os.getenv("QDRANT_COLLECTION", "products")
 
 # Model Settings
-EMBEDDING_MODEL_NAME = "all-MiniLM-L6-v2"
+# A name or a local folder. Changing either model changes scores, and a new encoder rebuilds the vector index.
+EMBEDDING_MODEL_NAME = os.getenv("EMBEDDING_MODEL", "all-MiniLM-L6-v2")
+RERANKER_MODEL_NAME = os.getenv("RERANKER_MODEL", "cross-encoder/ms-marco-MiniLM-L-6-v2")
 VECTOR_SIZE = 384
 
 # Groq LLM Settings
