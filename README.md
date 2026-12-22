@@ -2,7 +2,7 @@
 
 **What would I have to change to find a laptop that fits?** Facet combines keyword and semantic search, a shopping assistant that cannot bend your limits and an interactive decision lab. Lock the requirements that matter, see what ruled products out and test how a different budget or weight limit changes the shortlist. Developers can replay retrieval and ranking in the search debugger.
 
-![Facet demo showing a budget search, two selected laptops, side-by-side comparison and a ranking trace](media/demo.gif)
+![Facet demo: a budget search, a side-by-side comparison, the shopping assistant and a ranking trace](media/demo.gif)
 
 
 [Run locally](#run-locally) · [Architecture](#architecture) · [Decision lab](docs/decision-lab.md) · [Benchmarks](docs/benchmarks.md) · [Operations](docs/operations.md)
