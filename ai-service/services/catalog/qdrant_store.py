@@ -21,7 +21,10 @@ def database():
 def encoder():
     from sentence_transformers import SentenceTransformer
     root = os.getenv("MODEL_DIR")
-    return SentenceTransformer(os.path.join(root, "encoder") if root else config.EMBEDDING_MODEL_NAME)
+    if root:
+        return SentenceTransformer(os.path.join(root, "encoder"))
+    name = config.EMBEDDING_MODEL_NAME
+    return SentenceTransformer(name, revision=config.TUNED_REVISION if name == config.TUNED_ENCODER else None)
 
 
 @lru_cache(maxsize=1)

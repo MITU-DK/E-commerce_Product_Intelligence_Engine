@@ -10,7 +10,7 @@ from services.search.ranking import words
 
 # Tuned on ESCI training queries. Deeper reranking still gains a little, at about 5 ms per product.
 DEPTH = 20
-CROSS_ENCODER_WEIGHT = 4
+CROSS_ENCODER_WEIGHT = 2
 
 
 class RerankCost:

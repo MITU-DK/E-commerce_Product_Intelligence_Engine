@@ -13,7 +13,10 @@ COLLECTION_NAME = os.getenv("QDRANT_COLLECTION", "products")
 
 # Model Settings
 # A name or a local folder. Changing either model changes scores, and a new encoder rebuilds the vector index.
-EMBEDDING_MODEL_NAME = os.getenv("EMBEDDING_MODEL", "all-MiniLM-L6-v2")
+# gte-small fine-tuned on shopping queries (tools/kaggle/embedders.py), pinned to the evaluated weights.
+TUNED_ENCODER = "Mitu-kumar/facet-gte-small-esci"
+TUNED_REVISION = "fad51d3e7aa27895c2acf2a52d905c397fee8d76"
+EMBEDDING_MODEL_NAME = os.getenv("EMBEDDING_MODEL", TUNED_ENCODER)
 RERANKER_MODEL_NAME = os.getenv("RERANKER_MODEL", "cross-encoder/ms-marco-MiniLM-L-6-v2")
 VECTOR_SIZE = 384
 
