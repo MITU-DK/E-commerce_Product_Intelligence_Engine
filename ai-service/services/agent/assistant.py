@@ -11,7 +11,7 @@ from pydantic import ValidationError
 
 from services.agent.grounding import Evidence
 from services.agent.limits import enforce, stated
-from services.agent.tools import SHOWN, Search, Session, schemas, summary
+from services.agent.tools import SHOWN, Session, schemas
 
 log = logging.getLogger(__name__)
 

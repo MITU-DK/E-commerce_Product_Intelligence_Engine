@@ -34,7 +34,10 @@ def evaluate(model, queries, judged, ids, docs):
     with torch.autocast("cuda", dtype=torch.float16):
         corpus, asked = encode(model, docs), encode(model, queries)
     top = torch.cat([(asked[i:i + 100] @ corpus.T).topk(100).indices for i in range(0, len(queries), 100)]).cpu().tolist()
-    gain = lambda grades: sum((2 ** g - 1) / math.log2(i + 2) for i, g in enumerate(grades[:10]))
+
+    def gain(grades):
+        return sum((2 ** g - 1) / math.log2(i + 2) for i, g in enumerate(grades[:10]))
+
     scores = defaultdict(list)
     for grades, rows in zip(judged, top):
         ranked = [ids[i] for i in rows]

@@ -6,7 +6,6 @@ from pydantic import BaseModel, ConfigDict, Field
 from services.agent.limits import enforce
 from services.search.cards import card
 from services.search.decisions import decide, from_filters
-from services.search.query_units import capacity, measurement
 
 SHOWN = 5
 SPECS = ("ram", "storage", "weight", "display", "battery", "processor", "color", "seller")

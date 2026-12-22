@@ -24,7 +24,10 @@ STUDENTS = [dict(name=f"student-l{n}", base=f"cross-encoder/ms-marco-MiniLM-L{n}
 
 
 def ndcg(grades, scores, k=10):
-    gain = lambda ordered: sum((2 ** g - 1) / math.log2(i + 2) for i, g in enumerate(ordered[:k]))
+
+    def gain(ordered):
+        return sum((2 ** g - 1) / math.log2(i + 2) for i, g in enumerate(ordered[:k]))
+
     ideal = gain(sorted(grades, reverse=True))
     return gain([grades[i] for i in np.argsort(-scores, kind="stable")]) / ideal if ideal else 0.0
 

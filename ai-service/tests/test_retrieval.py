@@ -121,7 +121,6 @@ def test_retired_versions_are_collected_but_the_previous_one_stays(db, monkeypat
 
 
 def test_search_endpoint_and_cache(db, monkeypatch):
-    from services.search import search_service
     cache = {}
     monkeypatch.setattr(search_metrics, "read", cache.get)
     monkeypatch.setattr(search_metrics, "save", lambda key, value: cache.update({key: json.loads(json.dumps(value))}))
