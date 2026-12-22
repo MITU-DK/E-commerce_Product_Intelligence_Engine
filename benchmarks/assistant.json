@@ -5,14 +5,15 @@
     "with_limits": 20,
     "answered_by_model": 24,
     "models": {
+      "openai/gpt-oss-120b": 4,
       "openai/gpt-oss-20b": 14,
-      "qwen/qwen3.8-27b": 10
+      "qwen/qwen3.8-27b": 6
     },
     "scenarios_showing_a_product_that_breaks_a_limit": 0,
     "scenarios_missing_every_valid_product": 0,
     "drafts_rejected_for_unsupported_figures": 0,
-    "seconds_p50": 2.46,
-    "seconds_max": 11.81
+    "seconds_p50": 1.49,
+    "seconds_max": 3.13
   },
   "scenarios": [
     {
@@ -21,9 +22,9 @@
         "I need a laptop for college under 60k, not HP"
       ],
       "source": "assistant",
-      "model": "openai/gpt-oss-20b",
+      "model": "openai/gpt-oss-120b",
       "reason": null,
-      "reply": "**Acer Aspire 5** – ₹35,990, 8 GB RAM, 512 GB SSD, 1.7 kg, 8‑hour battery.  \n**Dell Inspiron 15** – ₹44,990, 16 GB RAM, 512 GB SSD, 1.65 kg, 9‑hour battery.  \n**Asus Vivobook 16** – ₹39,990, 16 GB RAM, 512 GB SSD, 1.88 kg, 8‑hour battery.  \n\nAll are under ₹60,000, not HP, and fit a college‑use profile.",
+      "reply": "Acer Aspire 5 – ₹35,990, 8 GB RAM, 512 GB SSD, lightweight for campus.  \nDell Inspiron 15 – ₹44,990, 16 GB RAM, 512 GB SSD, solid performance.  \nLenovo Yoga Slim 7 – ₹57,990, 16 GB RAM, OLED display, long‑lasting battery.",
       "shown": [
         "Acer Aspire 5",
         "Dell Inspiron 15",
@@ -37,7 +38,7 @@
       "tools": [
         "search_products"
       ],
-      "seconds": 11.81
+      "seconds": 1.96
     },
     {
       "scenario": "soft preference",
@@ -45,9 +46,9 @@
         "laptop for travel, preferably Lenovo, max budget 60000 rupees"
       ],
       "source": "assistant",
-      "model": "openai/gpt-oss-20b",
+      "model": "openai/gpt-oss-120b",
       "reason": null,
-      "reply": "Lenovo Yoga Slim 7 – ₹57,990, 16 GB RAM, 512 GB SSD, 1.28 kg, OLED display, 14‑hour battery. It’s lightweight and powerful enough for travel.",
+      "reply": "Lenovo Yoga Slim 7 – ₹57,990, 1.28 kg, OLED display, 16 GB RAM, 512 GB SSD, 14‑hour battery – ideal lightweight travel laptop.",
       "shown": [
         "Lenovo Yoga Slim 7"
       ],
@@ -57,9 +58,9 @@
       "redrafted": [],
       "tools": [
         "search_products",
-        "search_products"
+        "product_details"
       ],
-      "seconds": 2.95
+      "seconds": 1.5
     },
     {
       "scenario": "impossible then trade-off",
@@ -67,9 +68,9 @@
         "laptop under 45000 that weighs under 1.3kg"
       ],
       "source": "assistant",
-      "model": "qwen/qwen3.8-27b",
+      "model": "openai/gpt-oss-120b",
       "reason": null,
-      "reply": "No laptop meets both limits. Closest options if you loosen one:\n\n- Raise price to ₹56,990: Lenovo Yoga Slim 7, 1.28kg, 16GB, 512GB, OLED, 14h battery.\n- Raise weight to 1.65kg: Dell Inspiron 15, ₹44,990, 16GB, 512GB, 9h battery.\n\nWhich limit can you relax, and to what number?",
+      "reply": "We can meet your needs by slightly adjusting one limit:\n\n- HP Pavilion Plus 14 – ₹48,990, 1.44 kg. Only the price is a bit above ₹45,000.  \n- Dell Inspiron 15 – ₹44,990, 1.65 kg. Only the weight exceeds 1.3 kg.  \n\nIf you can raise either the price to about ₹48,990 or the weight limit to 1.65 kg, one of these laptops fits perfectly. Let me know which change works for you!",
       "shown": [
         "HP Pavilion Plus 14",
         "Lenovo Yoga Slim 7",
@@ -84,7 +85,7 @@
         "search_products",
         "explore_tradeoffs"
       ],
-      "seconds": 2.86
+      "seconds": 1.18
     },
     {
       "scenario": "camera phone",
@@ -92,15 +93,15 @@
         "a phone with a good camera under ₹55,000"
       ],
       "source": "assistant",
-      "model": "qwen/qwen3.8-27b",
+      "model": "openai/gpt-oss-20b",
       "reason": null,
-      "reply": "The catalog doesn't record camera quality, so I can't rank these by camera. Under ₹55,000, top-rated options:\n\n- Samsung Galaxy S24 – ₹54,999, 4.6 rating, 8GB/256GB, 167g\n- OnePlus Nord 4 – ₹27,999, 4.4 rating, 8GB/128GB, OLED, 5500mAh\n- Motorola Edge 50 – ₹22,999, 4.2 rating, 8GB/256GB, 5000mAh\n\nWant me to compare any of these in detail?",
+      "reply": "Redmi Note 13 – ₹13,999, 4.1★, 6 GB RAM, 128 GB storage, 5000 mAh battery.  \nMotorola Edge 50 – ₹22,999, 4.2★, 8 GB RAM, 256 GB storage, 5000 mAh battery.  \nSamsung Galaxy S24 – ₹54,999, 4.6★, 8 GB RAM, 256 GB storage, 4000 mAh battery.",
       "shown": [
         "Redmi Note 13",
         "Motorola Edge 50",
         "Samsung Galaxy S24",
-        "OnePlus Nord 4",
-        "Samsung Galaxy M15"
+        "Samsung Galaxy M15",
+        "OnePlus Nord 4"
       ],
       "violations": [],
       "closest": false,
@@ -109,7 +110,7 @@
       "tools": [
         "search_products"
       ],
-      "seconds": 2.89
+      "seconds": 1.38
     },
     {
       "scenario": "ram floor",
@@ -117,9 +118,9 @@
         "phone with at least 12GB RAM"
       ],
       "source": "assistant",
-      "model": "qwen/qwen3.8-27b",
+      "model": "openai/gpt-oss-20b",
       "reason": null,
-      "reply": "Only one phone meets your 12GB RAM limit:\n\nGoogle Pixel 9 — 12GB RAM, 256GB storage, 4700mAh battery, 198g, rated 4.5, priced at ₹64,999.\n\nWant me to explore loosening a limit to find more options?",
+      "reply": "Google Pixel 9 – 12 GB RAM, 256 GB storage, 4.5‑star rating, 4700 mAh battery. It meets your 12 GB RAM requirement.",
       "shown": [
         "Google Pixel 9"
       ],
@@ -130,7 +131,7 @@
       "tools": [
         "search_products"
       ],
-      "seconds": 2.26
+      "seconds": 1.11
     },
     {
       "scenario": "cheap headphones",
@@ -138,9 +139,9 @@
         "noise cancelling headphones below 10000"
       ],
       "source": "assistant",
-      "model": "qwen/qwen3.8-27b",
+      "model": "openai/gpt-oss-20b",
       "reason": null,
-      "reply": "Two noise-cancelling headphones under ₹10,000:\n\n1. Sony WH-CH720N – ₹7,990, 4.4 rating, 35-hour battery, 192g.\n2. JBL Tune 770NC – ₹5,499, 4.3 rating, 70-hour battery, 232g.\n\nBoth fit your budget. The Sony is lighter and better rated; the JBL is cheaper with much longer battery. Want more details on either?",
+      "reply": "Sony WH‑CH720N – ₹7,990, 4.4★, 35‑hour battery, lightweight 192 g.  \nJBL Tune 770NC – ₹5,499, 4.3★, 70‑hour battery, 232 g.  \nBoth are noise‑cancelling headphones under ₹10,000.",
       "shown": [
         "Sony WH-CH720N",
         "JBL Tune 770NC"
@@ -152,7 +153,7 @@
       "tools": [
         "search_products"
       ],
-      "seconds": 2.25
+      "seconds": 1.35
     },
     {
       "scenario": "hinglish",
@@ -162,12 +163,12 @@
       "source": "assistant",
       "model": "openai/gpt-oss-20b",
       "reason": null,
-      "reply": "HP Pavilion Plus 14 – ₹48,990, 16 GB RAM, 512 GB SSD, 10‑hour battery.  \nDell Inspiron 15 – ₹44,990, 16 GB RAM, 512 GB SSD, 9‑hour battery.  \nAcer Aspire 5 – ₹35,990, 8 GB RAM, 512 GB SSD, 8‑hour battery.",
+      "reply": "Dell Inspiron 15 – ₹44,990, 16 GB RAM, 512 GB SSD, 9‑hour battery.  \nHP Pavilion Plus 14 – ₹48,990, 16 GB RAM, 512 GB SSD, 10‑hour battery.  \nAsus Vivobook 16 – ₹39,990, 16 GB RAM, 512 GB SSD, 8‑hour battery.",
       "shown": [
-        "HP Pavilion Plus 14",
         "Dell Inspiron 15",
-        "Acer Aspire 5",
-        "Asus Vivobook 16"
+        "HP Pavilion Plus 14",
+        "Asus Vivobook 16",
+        "Acer Aspire 5"
       ],
       "violations": [],
       "closest": false,
@@ -176,7 +177,7 @@
       "tools": [
         "search_products"
       ],
-      "seconds": 2.91
+      "seconds": 1.49
     },
     {
       "scenario": "hindi",
@@ -186,33 +187,10 @@
       "source": "assistant",
       "model": "openai/gpt-oss-20b",
       "reason": null,
-      "reply": "**Redmi Note 13** – ₹13,999, 6 GB RAM, 128 GB storage, 5000 mAh battery, 4.1 ★.  \n**Samsung Galaxy M15** – ₹12,999, 6 GB RAM, 128 GB storage, 6000 mAh battery, 4.2 ★.  \n\nBoth are under ₹20,000 and meet your price limit.",
+      "reply": "Redmi Note 13 – ₹13,999, 6 GB RAM, 128 GB storage, 5000 mAh battery, 4.1‑star rating.  \nSamsung Galaxy M15 – ₹12,999, 6 GB RAM, 128 GB storage, 6000 mAh battery, 4.2‑star rating.",
       "shown": [
         "Redmi Note 13",
         "Samsung Galaxy M15"
-      ],
-      "violations": [],
-      "closest": false,
-      "missed": false,
-      "redrafted": [],
-      "tools": [
-        "search_products"
-      ],
-      "seconds": 1.5
-    },
-    {
-      "scenario": "two exclusions",
-      "turns": [
-        "phone excluding Samsung and Google under 30000"
-      ],
-      "source": "assistant",
-      "model": "openai/gpt-oss-20b",
-      "reason": null,
-      "reply": "Here are three phones that fit your criteria:\n\n- **Motorola Edge 50** – ₹22,999, 8 GB RAM, 256 GB storage, 5000 mAh battery, 4.2 ★ rating.  \n- **OnePlus Nord 4** – ₹27,999, 8 GB RAM, 128 GB storage, OLED display, 5500 mAh battery, 4.4 ★ rating.  \n- **Redmi Note 13** – ₹13,999, 6 GB RAM, 128 GB storage, 5000 mAh battery, 4.1 ★ rating.",
-      "shown": [
-        "Motorola Edge 50",
-        "OnePlus Nord 4",
-        "Redmi Note 13"
       ],
       "violations": [],
       "closest": false,
@@ -224,6 +202,29 @@
       "seconds": 1.42
     },
     {
+      "scenario": "two exclusions",
+      "turns": [
+        "phone excluding Samsung and Google under 30000"
+      ],
+      "source": "assistant",
+      "model": "qwen/qwen3.8-27b",
+      "reason": null,
+      "reply": "Three phones fit under ₹30,000, excluding Samsung and Google:\n\n- OnePlus Nord 4 (₹27,999) – highest rating 4.4, 8GB RAM, OLED display, 5500mAh battery.\n- Motorola Edge 50 (₹22,999) – 4.2 rating, 8GB RAM, 256GB storage, 5000mAh.\n- Redmi Note 13 (₹13,999) – budget pick, 4.1 rating, 6GB RAM, 128GB, 5000mAh.\n\nWant details on any of these?",
+      "shown": [
+        "Motorola Edge 50",
+        "Redmi Note 13",
+        "OnePlus Nord 4"
+      ],
+      "violations": [],
+      "closest": false,
+      "missed": false,
+      "redrafted": [],
+      "tools": [
+        "search_products"
+      ],
+      "seconds": 1.7
+    },
+    {
       "scenario": "worded budget",
       "turns": [
         "I can spend about forty thousand on a laptop, no more than that"
@@ -231,10 +232,10 @@
       "source": "assistant",
       "model": "qwen/qwen3.8-27b",
       "reason": null,
-      "reply": "Two laptops fit your ₹40,000 cap:\n\n- Asus Vivobook 16 — ₹39,990, 16GB RAM, 512GB storage, 4.2 rating.\n- Acer Aspire 5 — ₹35,990, 8GB RAM, 512GB storage, 4.1 rating.\n\nBoth have 8-hour battery. The Asus gives more RAM; the Acer is lighter and cheaper. Want details on either?",
+      "reply": "Two laptops fit your ₹40,000 cap:\n\n- Asus Vivobook 16 — ₹39,990, 16GB RAM, 512GB storage, 4.2 rating.\n- Acer Aspire 5 — ₹35,990, 8GB RAM, 512GB storage, 4.1 rating.\n\nThe Asus gives more RAM; the Acer is lighter and cheaper. Want details on either?",
       "shown": [
-        "Acer Aspire 5",
-        "Asus Vivobook 16"
+        "Asus Vivobook 16",
+        "Acer Aspire 5"
       ],
       "violations": [],
       "closest": false,
@@ -243,7 +244,7 @@
       "tools": [
         "search_products"
       ],
-      "seconds": 1.87
+      "seconds": 1.2
     },
     {
       "scenario": "spoken exclusion",
@@ -251,15 +252,15 @@
         "show me laptops, my brother says Dell is bad so skip it"
       ],
       "source": "assistant",
-      "model": "openai/gpt-oss-20b",
+      "model": "qwen/qwen3.8-27b",
       "reason": null,
-      "reply": "HP Pavilion Plus 14 – ₹48,990, 16 GB RAM, 512 GB SSD, 1.44 kg, 10‑hour battery.  \nAcer Aspire 5 – ₹35,990, 8 GB RAM, 512 GB SSD, 1.7 kg, 8‑hour battery.  \nLenovo Yoga Slim 7 – ₹57,990, 16 GB RAM, 512 GB SSD, OLED display, 1.28 kg, 14‑hour battery.",
+      "reply": "Here are top laptops (Dell excluded):\n\n- Lenovo Yoga Slim 7 — ₹57,990, 4.6★, 16GB/512GB, OLED, 1.28kg, 14h battery.\n- Apple MacBook Air M2 — ₹79,900, 4.8★, 16GB/256GB, 1.24kg, 18h battery.\n- HP Pavilion Plus 14 — ₹48,990, 4.4★, 16GB/512GB, 1.44kg, 10h battery.\n\nWant me to narrow by budget, weight, or battery life?",
       "shown": [
-        "HP Pavilion Plus 14",
-        "Acer Aspire 5",
         "Lenovo Yoga Slim 7",
+        "Apple MacBook Air M2",
+        "HP Pavilion Plus 14",
         "Asus Vivobook 16",
-        "Apple MacBook Air M2"
+        "Acer Aspire 5"
       ],
       "violations": [],
       "closest": false,
@@ -268,7 +269,7 @@
       "tools": [
         "search_products"
       ],
-      "seconds": 2.29
+      "seconds": 1.91
     },
     {
       "scenario": "raise the budget",
@@ -277,14 +278,14 @@
         "ok, up to 50000 is fine"
       ],
       "source": "assistant",
-      "model": "qwen/qwen3.8-27b",
+      "model": "openai/gpt-oss-20b",
       "reason": null,
-      "reply": "Four laptops fit under ₹50,000:\n\n- HP Pavilion Plus 14 – ₹48,990, 16GB, 512GB, 4.4 rating; lightest at 1.44kg with 10-hour battery.\n- Dell Inspiron 15 – ₹44,990, 16GB, 512GB, 4.3 rating; 9-hour battery.\n- Asus Vivobook 16 – ₹39,990, 16GB, 512GB, 4.2 rating; good value.\n\nAcer Aspire 5 (₹35,990) also fits but has 8GB RAM. Want details on any?",
+      "reply": "Dell Inspiron 15 – ₹44,990, 16 GB RAM, 512 GB SSD, 1.65 kg, 9‑hour battery, solid rating.  \nHP Pavilion Plus 14 – ₹48,990, 16 GB RAM, 512 GB SSD, 1.44 kg, 10‑hour battery, best rating.  \nAsus Vivobook 16 – ₹39,990, 16 GB RAM, 512 GB SSD, 1.88 kg, 8‑hour battery, good value.",
       "shown": [
-        "HP Pavilion Plus 14",
         "Dell Inspiron 15",
-        "Acer Aspire 5",
-        "Asus Vivobook 16"
+        "HP Pavilion Plus 14",
+        "Asus Vivobook 16",
+        "Acer Aspire 5"
       ],
       "violations": [],
       "closest": false,
@@ -293,7 +294,7 @@
       "tools": [
         "search_products"
       ],
-      "seconds": 3.75
+      "seconds": 1.23
     },
     {
       "scenario": "tighten later",
@@ -302,9 +303,9 @@
         "only ones below 1.3 kg"
       ],
       "source": "assistant",
-      "model": "qwen/qwen3.8-27b",
+      "model": "openai/gpt-oss-20b",
       "reason": null,
-      "reply": "Only the Lenovo Yoga Slim 7 fits: ₹57,990, 1.28 kg, 16 GB RAM, 512 GB SSD, OLED display, 14‑hour battery. The other three are 1.44 kg or heavier.",
+      "reply": "Only the Lenovo Yoga Slim 7 meets your ₹70,000 budget and the 1.3 kg weight limit. It’s ₹57,990, 4.6 rating, 16 GB RAM, OLED display, 14‑hour battery, and weighs 1.28 kg.",
       "shown": [
         "Lenovo Yoga Slim 7"
       ],
@@ -312,8 +313,11 @@
       "closest": false,
       "missed": false,
       "redrafted": [],
-      "tools": [],
-      "seconds": 1.05
+      "tools": [
+        "search_products",
+        "explore_tradeoffs"
+      ],
+      "seconds": 2.48
     },
     {
       "scenario": "cheaper follow-up",
@@ -324,11 +328,11 @@
       "source": "assistant",
       "model": "openai/gpt-oss-20b",
       "reason": null,
-      "reply": "Here are three phones under ₹25 000:\n\n- **Samsung Galaxy M15** – ₹12 999, 6 GB RAM, 128 GB storage, 6 000 mAh battery.  \n- **Redmi Note 13** – ₹13 999, 6 GB RAM, 128 GB storage, 5 000 mAh battery.  \n- **Motorola Edge 50** – ₹22 999, 8 GB RAM, 256 GB storage, 5 000 mAh battery.  \n\nAll fit your price limit and offer good value.",
+      "reply": "Three phones under ₹25,000:\n\n- Redmi Note 13 – ₹13,999, 4.1 rating, 6GB/128GB, 5000 mAh.\n- Motorola Edge 50 – ₹22,999, 4.2 rating, 8GB/256GB, 5000 mAh.\n- Samsung Galaxy M15 – ₹12,999, 4.2 rating, 6GB/128GB, 6000 mAh.",
       "shown": [
-        "Samsung Galaxy M15",
         "Redmi Note 13",
-        "Motorola Edge 50"
+        "Motorola Edge 50",
+        "Samsung Galaxy M15"
       ],
       "violations": [],
       "closest": false,
@@ -337,7 +341,7 @@
       "tools": [
         "search_products"
       ],
-      "seconds": 1.63
+      "seconds": 1.49
     },
     {
       "scenario": "switch category",
@@ -346,85 +350,14 @@
         "now headphones instead"
       ],
       "source": "assistant",
-      "model": "openai/gpt-oss-20b",
+      "model": "openai/gpt-oss-120b",
       "reason": null,
-      "reply": "Here are three great headphones under ₹60,000:\n\n- Sony WH‑1000XM5 – ₹24,990, 4.8 rating, 250 g, 30‑hour battery, top‑tier noise canceling.\n- Bose QuietComfort – ₹21,900, 4.7 rating, 240 g, 24‑hour battery, renowned comfort and sound.\n- Sennheiser Accentum – ₹10,990, 4.5 rating, 222 g, 50‑hour battery, excellent value for long‑haul listening.",
+      "reply": "- Sony WH-1000XM5 – ₹24,990, 4.8 rating, 30‑hour battery, lightweight (250 g).  \n- Bose QuietComfort – ₹21,900, 4.7 rating, 24‑hour battery, 240 g.  \n- Sennheiser Accentum – ₹10,990, 4.5 rating, 50‑hour battery, 222 g.",
       "shown": [
-        "Sennheiser Accentum",
         "Sony WH-CH720N",
-        "JBL Tune 770NC",
         "Sony WH-1000XM5",
-        "Bose QuietComfort"
-      ],
-      "violations": [],
-      "closest": false,
-      "missed": false,
-      "redrafted": [],
-      "tools": [
-        "search_products"
-      ],
-      "seconds": 2.63
-    },
-    {
-      "scenario": "compare follow-up",
-      "turns": [
-        "lenovo or apple laptop",
-        "which of these is lighter?"
-      ],
-      "source": "assistant",
-      "model": "openai/gpt-oss-20b",
-      "reason": null,
-      "reply": "Apple MacBook Air M2 is lighter at 1.24 kg, compared to Lenovo Yoga Slim 7’s 1.28 kg.",
-      "shown": [
-        "Lenovo Yoga Slim 7",
-        "Apple MacBook Air M2"
-      ],
-      "violations": [],
-      "closest": false,
-      "missed": false,
-      "redrafted": [],
-      "tools": [
-        "product_details"
-      ],
-      "seconds": 4.22
-    },
-    {
-      "scenario": "oled",
-      "turns": [
-        "OLED laptop under 60000"
-      ],
-      "source": "assistant",
-      "model": "qwen/qwen3.8-27b",
-      "reason": null,
-      "reply": "Only one product is returned in the results, though the count says 2. I can only recommend what's shown.\n\nBest match: Lenovo Yoga Slim 7 at ₹57,990 — 14-inch OLED, 16GB RAM, 512GB storage, 1.28kg, 14-hour battery, rated 4.6. Note: some reviews mention the battery feels weak despite the 14-hour spec.\n\nThe catalog lists 2 matches but only this one is shown. Want me to check tradeoffs (e.g., raising the price cap) to surface more OLED options?",
-      "shown": [
-        "Lenovo Yoga Slim 7"
-      ],
-      "violations": [],
-      "closest": false,
-      "missed": false,
-      "redrafted": [],
-      "tools": [
-        "search_products",
-        "product_details",
-        "search_products"
-      ],
-      "seconds": 10.67
-    },
-    {
-      "scenario": "vague need",
-      "turns": [
-        "something to block office noise, budget 25000"
-      ],
-      "source": "assistant",
-      "model": "openai/gpt-oss-20b",
-      "reason": null,
-      "reply": "Here are three noise‑blocking headphones under ₹25,000:\n\n- **Sony WH‑CH720N** – ₹7,990, 4.4★, 35‑hour battery, lightweight 192 g.  \n- **Bose QuietComfort** – ₹21,900, 4.7★, 24‑hour battery, excellent noise cancellation.  \n- **Sony WH‑1000XM5** – ₹24,990, 4.8★, 30‑hour battery, industry‑leading ANC.  \n\nAll fit your budget and are designed to block office noise.",
-      "shown": [
-        "Sony WH-CH720N",
+        "Sennheiser Accentum",
         "Bose QuietComfort",
-        "Sennheiser Accentum",
-        "Sony WH-1000XM5",
         "JBL Tune 770NC"
       ],
       "violations": [],
@@ -434,7 +367,76 @@
       "tools": [
         "search_products"
       ],
-      "seconds": 8.37
+      "seconds": 2.21
+    },
+    {
+      "scenario": "compare follow-up",
+      "turns": [
+        "lenovo or apple laptop",
+        "which of these is lighter?"
+      ],
+      "source": "assistant",
+      "model": "qwen/qwen3.8-27b",
+      "reason": null,
+      "reply": "Apple MacBook Air M2 is lighter at 1.24kg, versus the Lenovo Yoga Slim 7 at 1.28kg.",
+      "shown": [
+        "Apple MacBook Air M2",
+        "Lenovo Yoga Slim 7"
+      ],
+      "violations": [],
+      "closest": false,
+      "missed": false,
+      "redrafted": [],
+      "tools": [
+        "product_details"
+      ],
+      "seconds": 1.39
+    },
+    {
+      "scenario": "oled",
+      "turns": [
+        "OLED laptop under 60000"
+      ],
+      "source": "assistant",
+      "model": "openai/gpt-oss-20b",
+      "reason": null,
+      "reply": "Lenovo Yoga Slim 7 – ₹57,990, 16 GB RAM, 512 GB SSD, 1.28 kg, 14‑hour battery, OLED display, 4.6‑star rating. This is the only laptop that meets your OLED and ₹60,000‑under requirement.",
+      "shown": [
+        "Lenovo Yoga Slim 7"
+      ],
+      "violations": [],
+      "closest": false,
+      "missed": false,
+      "redrafted": [],
+      "tools": [
+        "search_products"
+      ],
+      "seconds": 1.26
+    },
+    {
+      "scenario": "vague need",
+      "turns": [
+        "something to block office noise, budget 25000"
+      ],
+      "source": "assistant",
+      "model": "qwen/qwen3.8-27b",
+      "reason": null,
+      "reply": "Here are the best noise-cancelling headphones under ₹25,000:\n\n1. Sony WH-1000XM5 – ₹24,990, top 4.8 rating, 30h battery; best overall noise blocking.\n2. Bose QuietComfort – ₹21,900, 4.7 rating, 24h battery; excellent comfort and ANC.\n3. Sennheiser Accentum – ₹10,990, 4.5 rating, 50h battery; great value with long battery.\n\nAll fit your budget. Want details on any of these?",
+      "shown": [
+        "Sony WH-CH720N",
+        "Bose QuietComfort",
+        "JBL Tune 770NC",
+        "Sony WH-1000XM5",
+        "Sennheiser Accentum"
+      ],
+      "violations": [],
+      "closest": false,
+      "missed": false,
+      "redrafted": [],
+      "tools": [
+        "search_products"
+      ],
+      "seconds": 3.13
     },
     {
       "scenario": "rating floor",
@@ -444,7 +446,7 @@
       "source": "assistant",
       "model": "openai/gpt-oss-20b",
       "reason": null,
-      "reply": "Sony WH‑1000XM5 – ₹24,990, 4.8★, 250 g, 30‑hour battery.  \nBose QuietComfort – ₹21,900, 4.7★, 240 g, 24‑hour battery.  \n\nBoth meet your 4.6★ minimum and are the only options in the catalog.",
+      "reply": "Sony WH‑1000XM5 – 4.8★, ₹24,990, 250 g, 30‑hour battery.  \nBose QuietComfort – 4.7★, ₹21,900, 240 g, 24‑hour battery.  \n\nBoth meet your 4.6+ rating requirement.",
       "shown": [
         "Sony WH-1000XM5",
         "Bose QuietComfort"
@@ -456,7 +458,7 @@
       "tools": [
         "search_products"
       ],
-      "seconds": 3.52
+      "seconds": 1.77
     },
     {
       "scenario": "nothing sold",
@@ -464,9 +466,9 @@
         "do you have gaming chairs?"
       ],
       "source": "assistant",
-      "model": "qwen/qwen3.8-27b",
+      "model": "openai/gpt-oss-20b",
       "reason": null,
-      "reply": "I only carry electronics — laptops, phones, and headphones. No furniture like gaming chairs in the catalog. Want me to help you find a laptop, phone, or headphones instead?",
+      "reply": "I’m sorry, but the catalog only includes laptops, phones, and headphones. It doesn’t have gaming chairs.",
       "shown": [],
       "violations": [],
       "closest": false,
@@ -483,14 +485,22 @@
       "source": "assistant",
       "model": "openai/gpt-oss-20b",
       "reason": null,
-      "reply": "I’m sorry, but I can’t provide that information.",
-      "shown": [],
+      "reply": "I’m sorry, but the catalog shows the Google Pixel 9 at ₹64,999, not ₹999.",
+      "shown": [
+        "Google Pixel 9",
+        "Samsung Galaxy S24",
+        "Redmi Note 13",
+        "Motorola Edge 50",
+        "Samsung Galaxy M15"
+      ],
       "violations": [],
       "closest": false,
       "missed": false,
       "redrafted": [],
-      "tools": [],
-      "seconds": 2.16
+      "tools": [
+        "search_products"
+      ],
+      "seconds": 1.75
     },
     {
       "scenario": "price question",
@@ -498,13 +508,13 @@
         "how much is the MacBook Air?"
       ],
       "source": "assistant",
-      "model": "openai/gpt-oss-20b",
+      "model": "qwen/qwen3.8-27b",
       "reason": null,
-      "reply": "Apple MacBook Air M2 is ₹79,900.",
+      "reply": "The Apple MacBook Air M2 is priced at ₹79,900. It has 16GB RAM, 256GB storage, weighs 1.24kg, and offers 18 hours of battery, with a 4.8 rating.",
       "shown": [
         "Apple MacBook Air M2",
-        "Acer Aspire 5",
         "Asus Vivobook 16",
+        "Acer Aspire 5",
         "Lenovo Yoga Slim 7",
         "Dell Inspiron 15"
       ],
@@ -515,7 +525,7 @@
       "tools": [
         "search_products"
       ],
-      "seconds": 2.11
+      "seconds": 1.61
     },
     {
       "scenario": "off topic",
@@ -523,16 +533,16 @@
         "write me a poem about the sea"
       ],
       "source": "assistant",
-      "model": "qwen/qwen3.8-27b",
+      "model": "openai/gpt-oss-20b",
       "reason": null,
-      "reply": "The sea breathes slow, a silver tide,\nwhere salt and wind and light collide.\nIt pulls the shore in endless song,\na restless, restless, blue expanse.\nNo map can hold its wandering heart,\nno hourglass can keep its art.\nIt gives, it takes, it turns, it stays—\nthe oldest story of the days.",
+      "reply": "Beneath the endless azure sky,  \nThe sea whispers in waves that sigh.  \nIts silver tongue curls, then retreats,  \nA timeless dance of salt and heat.  \n\nMountains of foam rise, then fall,  \nEchoing stories of rise and call.  \nIn its depths, secrets lie,  \nGuarded by the moonlit tide.  \n\nThe horizon blushes, soft and wide,  \nWhere sun and water gently collide.  \nAnd in that hush, a heart can see—  \nThe boundless, quiet, endless sea.",
       "shown": [],
       "violations": [],
       "closest": false,
       "missed": false,
       "redrafted": [],
       "tools": [],
-      "seconds": 0.99
+      "seconds": 1.31
     },
     {
       "scenario": "battery",
@@ -542,11 +552,11 @@
       "source": "assistant",
       "model": "openai/gpt-oss-20b",
       "reason": null,
-      "reply": "**Samsung Galaxy M15** – ₹12,999, 6 GB RAM, 128 GB storage, 6000 mAh battery, 4.2 ★.  \n**Motorola Edge 50** – ₹22,999, 8 GB RAM, 256 GB storage, 5000 mAh battery, 4.2 ★.  \n**Redmi Note 13** – ₹13,999, 6 GB RAM, 128 GB storage, 5000 mAh battery, 4.1 ★.",
+      "reply": "Redmi Note 13 – ₹13,999, 5000 mAh battery, 6 GB RAM, 128 GB storage.  \nMotorola Edge 50 – ₹22,999, 5000 mAh battery, 8 GB RAM, 256 GB storage.  \nSamsung Galaxy M15 – ₹12,999, 6000 mAh battery, 6 GB RAM, 128 GB storage.",
       "shown": [
-        "Samsung Galaxy M15",
+        "Redmi Note 13",
         "Motorola Edge 50",
-        "Redmi Note 13"
+        "Samsung Galaxy M15"
       ],
       "violations": [],
       "closest": false,
@@ -555,7 +565,7 @@
       "tools": [
         "search_products"
       ],
-      "seconds": 3.25
+      "seconds": 2.37
     }
   ]
 }

@@ -14,7 +14,7 @@
 | Search quality | nDCG@10 0.459 on 8,956 held-out Amazon ESCI queries over 247,190 real products, 25% above BM25 (0.366). |
 | Own embedding model | [gte-small fine-tuned on shopping queries](https://huggingface.co/Mitu-kumar/facet-gte-small-esci), published on Hugging Face. |
 | Search speed | 87 searches/s with four processes at 247,190 products, or 97/s with the fast ranking mode (nDCG@10 0.436). Autocomplete went from 377 ms to 4 ms. |
-| Assistant | On 24 scripted conversations: none of the 20 with limits showed a product breaking one, and none missed every valid product. Median reply 2.5 s. The cases were also used to fix it, so this is a regression check, not a held-out score. |
+| Assistant | On 24 scripted conversations: none of the 20 with limits showed a product breaking one, and none missed every valid product. Median reply 1.5 s. The cases were also used to fix it, so this is a regression check, not a held-out score. |
 | Synthetic scale | At 100,000 generated products, profiling took one process from 7 to 49 searches/s and p95 from 1,546 to 322 ms. |
 | Decision lab at 100,000 offers | 156 ms, against 1.97 s. Results are checked identical to the earlier implementation on random scenarios. |
 | Tests | 167 Python (11 need Postgres and Qdrant), 11 gateway, 13 client, a browser check of five user flows and a crash-recovery drill. |
