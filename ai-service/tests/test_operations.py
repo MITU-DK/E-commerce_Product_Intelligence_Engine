@@ -77,9 +77,12 @@ def test_repeated_llm_questions_are_answered_from_the_cache(monkeypatch):
     monkeypatch.setattr(llm_service, "_client", Client)
     monkeypatch.setattr(search_metrics, "read", shared.get)
     monkeypatch.setattr(search_metrics, "save", lambda key, value: shared.__setitem__(key, value))
-    first = llm_service.parse_query_with_llm("hp laptops")
-    second = llm_service.parse_query_with_llm("hp laptops")
-    llm_service.parse_query_with_llm("dell laptops")
+    def ask(text):
+        return llm_service._complete_json("system", text, temperature=0, max_tokens=50)
+
+    first = ask("hp laptops")
+    second = ask("hp laptops")
+    ask("dell laptops")
     assert first == second and first["brand"] == "hp"
     assert calls == ["hp laptops", "dell laptops"]
 
@@ -99,5 +102,6 @@ def test_failed_llm_calls_are_not_cached(monkeypatch):
     monkeypatch.setattr(llm_service, "_client", Client)
     monkeypatch.setattr(search_metrics, "read", lambda key: None)
     monkeypatch.setattr(search_metrics, "save", lambda key, value: saved.append(key))
-    assert llm_service.parse_query_with_llm("hp")["brand"] is None
+    products = [{"name": name, "price": 1.0, "specs": {}} for name in ("A", "B")]
+    assert llm_service.generate_comparison_summary(products)["source"] == "catalog"
     assert saved == []

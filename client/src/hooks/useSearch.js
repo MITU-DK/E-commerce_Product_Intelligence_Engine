@@ -62,11 +62,9 @@ export const useSearch = () => {
         category: product.category,
         rating: product.rating,
         specs: product.specs || {},
-        explanation: product.ai_explanation || product.description || '',
         offerBasis: product.offer_basis,
         offers: product.offers || [],
         sources: product.sources || [],
-        generated: Boolean(product.ai_explanation),
       }));
 
       dispatch({

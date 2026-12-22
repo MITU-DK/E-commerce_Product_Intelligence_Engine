@@ -65,10 +65,10 @@ NEGATIVE = re.compile(r"\b(?:not|except|without|excluding|avoid|no)\s+(" + BRAND
 PREFER = re.compile(r"\b(?:prefer(?:ably|red)?|ideally|if possible)\s+(.+?)(?=[,;]|\b(?:but|must|under|below|between|excluding|except)\b|$)")
 NUMBER = r"(?:₹|inr|rs\.?)?\s*(\d+(?:\.\d+)?)\s*(k|lakhs?)?\b(?!\.\d)"
 INTERVAL = re.compile(r"\b(?:between\s+|from\s+)?" + NUMBER + r"\s*(?:to|[-–]|and)\s*" + NUMBER)
-OP = r"no more than|no less than|less than|more than|under|below|up to|at most|max(?:imum)?|above|over|at least|min(?:imum)?"
+OP = r"cheaper than|no more than|no less than|less than|more than|under|below|up to|at most|max(?:imum)?|above|over|at least|min(?:imum)?"
 COMPARISON = re.compile(r"\b(" + OP + r")\s*" + NUMBER)
-UPPER = {"under", "below", "less than", "up to", "at most", "max", "maximum", "no more than"}
-STRICT = {"under", "below", "less than", "above", "over", "more than"}
+UPPER = {"cheaper than", "under", "below", "less than", "up to", "at most", "max", "maximum", "no more than"}
+STRICT = {"cheaper than", "under", "below", "less than", "above", "over", "more than"}
 STARS = r"(?:stars?|rating|rated)\b"
 
 

@@ -7,12 +7,14 @@ import {
   Layers3,
   ScanSearch,
   Search,
+  Sparkles,
   Upload,
 } from 'lucide-react';
 import { useCompare } from '../hooks/useCompare';
 
 const links = [
   ['Search', '/', Search],
+  ['Assistant', '/assistant', Sparkles],
   ['Compare', '/compare', Columns2],
   ['Decide', '/decide', SlidersHorizontal],
   ['Saved', '/saved', Heart],
@@ -31,11 +33,11 @@ export function Navbar() {
       </div>
       {links.map(([label, path, Icon], i) => (
         <div key={path}>
-          {(i === 0 || i === 4) && <p>{i ? 'Workspace' : 'Catalog'}</p>}
+          {(i === 0 || i === 5) && <p>{i ? 'Workspace' : 'Catalog'}</p>}
           <NavLink to={path} end>
             <Icon aria-hidden size={18} />
             {label}
-            {i === 1 && selectedProducts.length > 0 && <b>{selectedProducts.length}</b>}
+            {path === '/compare' && selectedProducts.length > 0 && <b>{selectedProducts.length}</b>}
           </NavLink>
         </div>
       ))}

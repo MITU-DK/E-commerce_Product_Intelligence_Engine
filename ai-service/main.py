@@ -5,7 +5,7 @@ from threading import Thread
 
 from services.infra.telemetry import attach, configure_logging
 from fastapi import FastAPI
-from routers import catalog, compare, decisions, health, ingest, jobs, recommendations, search
+from routers import agent, catalog, compare, decisions, health, ingest, jobs, recommendations, search
 
 def warm():
     """Pay model and snapshot load costs before the first shopper does. Never blocks or fails startup."""
@@ -43,4 +43,5 @@ app.include_router(decisions.router)
 app.include_router(compare.router)
 
 app.include_router(recommendations.router)
+app.include_router(agent.router)
 attach(app)

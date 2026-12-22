@@ -124,7 +124,7 @@ export const AnalyticsPage = () => {
               Median <b>{ms(s.p50_ms)}</b> · 95th percentile <b>{ms(s.p95_ms)}</b>
             </p>
             <p>
-              Includes query parsing and explanations for up to 1,000 recent completed searches. Sample size{' '}
+              Covers up to 1,000 recent completed searches. Sample size{' '}
               {s.latency_samples}.
             </p>
             {s.methods.length > 0 && (

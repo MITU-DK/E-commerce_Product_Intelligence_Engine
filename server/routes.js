@@ -53,6 +53,13 @@ function compare(req, res) {
   return forward(res, 'compare', { json: { products } });
 }
 
+function agent(req, res) {
+  const { messages, shown } = req.body ?? {};
+  if (!Array.isArray(messages) || !messages.length || messages.length > 20)
+    return res.status(400).json({ error: 'Send between 1 and 20 messages.' });
+  return forward(res, 'agent', { json: { messages, shown: shown ?? [] }, timeout: 60000 });
+}
+
 function visual(req, res) {
   if (!req.file) return res.status(400).json({ error: 'Select an image.' });
   const form = new FormData();
@@ -76,6 +83,7 @@ routes.post('/search/debug', heavyLimit, search('search/debug'));
 routes.post('/recommendations', searchLimit, (req, res) => forward(res, 'recommendations', { json: req.body ?? {} }));
 routes.post('/decisions', searchLimit, (req, res) => forward(res, 'decisions', { json: req.body ?? {} }));
 routes.post('/compare', heavyLimit, compare);
+routes.post('/agent', heavyLimit, agent);
 routes.post('/visual', heavyLimit, imageUpload.single('file'), visual);
 
 // Administrator routes (app.js applies the role check).

@@ -125,8 +125,6 @@ def test_search_endpoint_and_cache(db, monkeypatch):
     cache = {}
     monkeypatch.setattr(search_metrics, "read", cache.get)
     monkeypatch.setattr(search_metrics, "save", lambda key, value: cache.update({key: json.loads(json.dumps(value))}))
-    monkeypatch.setattr(search_service, "parse_query_with_llm", lambda q: {})
-    monkeypatch.setattr(search_service, "generate_bulk_explanations", lambda q, p: {})
     monkeypatch.setenv("SEARCH_RERANK", "0")
     monkeypatch.setattr(store, "database", lambda: db)
     monkeypatch.setattr(store, "encoder", Encoder)
@@ -272,8 +270,7 @@ def test_groq_payloads_and_fallback_without_network(monkeypatch):
     import groq
     from services.infra import llm_service as llm
     from tools.verify_groq import main as verify
-    answers = iter([{"max_price": 50000, "brand": "HP"}, {"0": "A", "1": "B"},
-                    {"best_value": "HP Sample A", "best_performance": "HP Sample B", "verdict": "A costs less."}])
+    answers = iter([{"best_value": "HP Sample A", "best_performance": "HP Sample B", "verdict": "A costs less."}])
 
     def mock(request):
         if request.url.path.endswith("/models"):
@@ -290,7 +287,8 @@ def test_groq_payloads_and_fallback_without_network(monkeypatch):
     with httpx.Client(transport=httpx.MockTransport(mock)) as http:
         monkeypatch.setattr(llm, "_client", groq.Groq(api_key="local-fixture", http_client=http))
         verify()
-        assert llm.parse_query_with_llm("phone")["brand"] is None
+        other = [{"name": n, "price": 1.0, "specs": {}} for n in ("X", "Y")]
+        assert llm.generate_comparison_summary(other)["source"] == "catalog"
 
 
 def test_debug_trace_matches_shared_retrieval(db, monkeypatch):
@@ -314,7 +312,6 @@ def test_debug_trace_matches_shared_retrieval(db, monkeypatch):
         pytest.fail("Debug runs must stay local and uncached")
     for method in ("read", "save", "observe"):
         monkeypatch.setattr(search_metrics, method, forbidden)
-    monkeypatch.setattr(search_service, "parse_query_with_llm", forbidden)
     client = TestClient(app)
     query = "HP laptop under 55000"
     for rerank in (False, True):
@@ -350,8 +347,6 @@ def test_degraded_keyword_search_never_cached(db, monkeypatch):
     monkeypatch.setattr(search, "active_snapshot", lambda: index)
 
     monkeypatch.setattr(search_service, "active_snapshot", lambda: index)
-    monkeypatch.setattr(search_service, "parse_query_with_llm", lambda q: {})
-    monkeypatch.setattr(search_service, "generate_bulk_explanations", lambda q, p: {})
     monkeypatch.setattr(search_metrics, "read", lambda key: None)
     monkeypatch.setattr(search_metrics, "save", lambda *args: pytest.fail("Cached degraded results"))
     monkeypatch.setattr(store, "encoder", Encoder)
@@ -420,8 +415,6 @@ def test_malformed_cache_and_model_failure(db, monkeypatch):
     monkeypatch.setattr(search, "active_snapshot", lambda: index)
 
     monkeypatch.setattr(search_service, "active_snapshot", lambda: index)
-    monkeypatch.setattr(search_service, "parse_query_with_llm", lambda q: {})
-    monkeypatch.setattr(search_service, "generate_bulk_explanations", lambda q, rows: {})
     monkeypatch.setattr(search_metrics, "read", lambda key: {"results": ["invalid"]})
     def offline():
         raise OSError("model unavailable")

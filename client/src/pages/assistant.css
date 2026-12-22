@@ -1,0 +1,32 @@
+.chat {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 18px 0;
+}
+.chat p {
+  max-width: 68ch;
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.chat .user {
+  align-self: flex-end;
+  background: var(--color-mint);
+}
+.chat .assistant {
+  align-self: flex-start;
+  border: 1px solid var(--line);
+}
+.steps {
+  margin-bottom: 18px;
+  color: var(--color-ink-light);
+}
+.steps code {
+  color: var(--color-ink);
+}
+.steps li {
+  overflow-wrap: anywhere;
+}

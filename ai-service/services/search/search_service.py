@@ -1,4 +1,4 @@
-"""Search orchestration: parse, refine, retrieve with a cache, explain. Free of web-framework types."""
+"""Search orchestration: parse, refine, retrieve with a cache. Free of web-framework types."""
 import os
 from time import perf_counter
 
@@ -6,7 +6,6 @@ from services.search import learned
 from services.infra import search_metrics
 from services.search.decisions import from_filters
 from services.search.discovery import refine, translate
-from services.infra.llm_service import generate_bulk_explanations, parse_query_with_llm
 from services.catalog.qdrant_store import reranker
 from services.search.query_plan import interpret
 from services.search.ranking import digest
@@ -43,9 +42,9 @@ def _active_index():
         raise SearchFailure(503, "Cannot verify the active catalog. Retry shortly.") from exc
 
 
-def _plan(query, index, hints=None):
+def _plan(query, index):
     try:
-        return interpret(translate(query), hints, index.lexical.frequency)
+        return interpret(translate(query), None, index.lexical.frequency)
     except ValueError as exc:
         raise SearchFailure(422, str(exc)) from exc
 
@@ -99,17 +98,17 @@ def _empty_refinement(query, plan, index, filters, facets, started):
             "cache_hit": False, "elapsed_ms": round((perf_counter() - started) * 1000, 2)}
 
 
-def _attach_explanations(query, results):
-    explanations = generate_bulk_explanations(query, results) if results else {}
-    for product in results:
-        explanation = explanations.get(product["product_id"])
-        product["ai_explanation"] = explanation if isinstance(explanation, str) else ""
+def find(index, query, filters, top_k):
+    """Ranked products for a caller that already decided the filters, such as the assistant."""
+    plan = _plan(query, index)
+    entry, _ = _retrieve(index, query, plan, filters, top_k, _rerank_mode(None), _budget_ms(), perf_counter())
+    return entry["results"]
 
 
 def run_search(request, started):
     query = _clean(request.query)
     index = _active_index()
-    plan = _plan(query, index, parse_query_with_llm(query))
+    plan = _plan(query, index)
     filters, facets, total = plan["filters"], {}, None
     if request.selection is not None:
         filters, facets, total = refine(index, filters, request.selection)
@@ -119,7 +118,6 @@ def run_search(request, started):
     entry, hit = _retrieve(index, query, plan, filters, request.top_k,
                            _rerank_mode(request.variant), _budget_ms(), started)
     results = entry["results"]
-    _attach_explanations(query, results)
     return {"query": query, **plan, "scenario": from_filters(filters), "facets": facets, "eligible": total,
             "results": results, "count": len(results), "ranking": entry["ranking"],
             "ranking_reason": entry["reason"], "version": index.name, "cache_hit": hit,

@@ -1,3 +1,4 @@
+import { Assistant } from './pages/Assistant';
 import { Decisions } from './pages/Decisions';
 import { Account } from './context/Account';
 import { Saved } from './pages/Saved';
@@ -48,6 +49,7 @@ function App() {
                     <Route path="/decide" element={<Decisions />} />
                     <Route path="/saved" element={<Saved />} />
                     <Route path="/" element={<SearchPage />} />
+                    <Route path="/assistant" element={<Assistant />} />
                     <Route path="/compare" element={<ComparePage />} />
                     <Route path="/upload" element={<UploadPage />} />
                     <Route path="/analytics" element={<AnalyticsPage />} />

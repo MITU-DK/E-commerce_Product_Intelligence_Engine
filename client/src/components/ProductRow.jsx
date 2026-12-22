@@ -134,7 +134,6 @@ export function ProductRow({ product, query, preference }) {
             </div>
             {product.specs.reviews && <Reviews product={product} />}
             {product.description && <p>{product.description}</p>}
-            {product.generated && <p>{product.explanation}</p>}
             {productUrl && (
               <a href={productUrl} target="_blank" rel="noopener noreferrer">
                 View store <ArrowUpRight size={15} />
